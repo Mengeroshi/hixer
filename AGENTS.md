@@ -58,7 +58,21 @@ Auth is email and password. The JWT stores `sub` (user id) and `isStore`. The `j
 
 ## Data and API
 
-`User` has `isStore` and at most one `Store` (`ownerId` is unique). `Mix` belongs to a store and may have an author. `Order` is one Pey checkout for one store: amount in MXN, line items, and the Pey transaction id. Carts are not in the database. They live in `localStorage` under `hixy:carts:v1` (`src/lib/cart.ts`).
+Carts are not in the database. They live in `localStorage` under `hixy:carts:v1` (`src/lib/cart.ts`). `VerificationToken` has no relations. Auth sessions are JWTs, so login does not read the `Session` table. `Post` is leftover T3 scaffolding.
+
+```mermaid
+erDiagram
+  User |o--o| Store : "ownerId unique, SetNull"
+  Store ||--o{ Mix : "storeId required, Cascade"
+  User |o--o{ Mix : "authorId optional, SetNull"
+  Store ||--o{ Order : "storeId required, Cascade"
+  User ||--o{ Order : "userId required, Cascade"
+  User ||--o{ Account : "userId required, Cascade"
+  User ||--o{ Session : "userId required, Cascade"
+  User ||--o{ Post : "createdById required"
+```
+
+`User.isStore` marks a store account. That user has at most one `Store`. Deleting the user nulls `Store.ownerId` and `Mix.authorId`. Deleting a store deletes its mixes and orders. An `Order` is one Pey checkout in MXN: `items` is JSON `[{ slug, name, price, quantity }]`, and `storeSlug`, `storeName`, and `storeHandle` are snapshots beside `storeId`.
 
 tRPC routers are `post`, `store`, `mix`, and `checkout` in `src/server/api/root.ts`. Register a new router there. Server components call `~/trpc/server`. Client components call `~/trpc/react`. `post` is leftover T3 scaffolding.
 
