@@ -76,7 +76,7 @@ erDiagram
 
 tRPC routers are `post`, `store`, `mix`, and `checkout` in `src/server/api/root.ts`. Register a new router there. Server components call `~/trpc/server`. Client components call `~/trpc/react`. `post` is leftover T3 scaffolding.
 
-Pey calls live in `src/server/pey.ts`. `checkout.createQr`, `createPush`, and `createPaymentLink` create the Pey payable and an `Order`. Amounts are the peso values already on the mix. Mix photos upload through UploadThing (`src/app/api/uploadthing`, `src/server/uploadthing.ts`).
+Pey calls live in `src/server/pey.ts`. Read `.cursor/skills/pey/SKILL.md` before changing them. `checkout.createQr`, `createPush`, and `createPaymentLink` create the Pey payable and an `Order`. Amounts are the peso values already on the mix. Mix photos upload through UploadThing (`src/app/api/uploadthing`, `src/server/uploadthing.ts`).
 
 Screens live in `src/app`. Feature UI is in `src/app/_components`. Shared UI is in `src/components/ui`.
 
