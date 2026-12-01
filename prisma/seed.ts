@@ -195,6 +195,8 @@ const customers = [
     name: "Mina",
     handle: "@mina",
     bio: "Home mixes and weekend floats.",
+    followers: "128",
+    following: 14,
   },
   {
     slug: "joel",
@@ -203,6 +205,8 @@ const customers = [
     name: "Joel",
     handle: "@joel",
     bio: "Coffee first, then soft serve.",
+    followers: "64",
+    following: 9,
   },
   {
     slug: "rio",
@@ -211,6 +215,8 @@ const customers = [
     name: "Rio",
     handle: "@rio",
     bio: "Trying every cone in town.",
+    followers: "41",
+    following: 22,
   },
 ] as const
 
@@ -238,8 +244,8 @@ async function seedCustomer(entry: (typeof customers)[number]) {
       name: entry.name,
       handle: entry.handle,
       bio: entry.bio,
-      followers: "0",
-      following: 0,
+      followers: entry.followers,
+      following: entry.following,
       ownerId: owner.id,
     },
     create: {
@@ -247,8 +253,8 @@ async function seedCustomer(entry: (typeof customers)[number]) {
       name: entry.name,
       handle: entry.handle,
       bio: entry.bio,
-      followers: "0",
-      following: 0,
+      followers: entry.followers,
+      following: entry.following,
       ownerId: owner.id,
     },
   })

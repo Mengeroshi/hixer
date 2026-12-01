@@ -11,6 +11,12 @@ import {
 
 const initialState: AuthActionState = {}
 
+/** Demo customer from prisma/seed — prefilled on sign-in for quick access. */
+const DEMO_SIGNIN = {
+  email: "mina@hixy.local",
+  password: "mina12345",
+} as const
+
 export function LoginForm({
   authError,
   callbackUrl = "/profile",
@@ -25,6 +31,7 @@ export function LoginForm({
     initialState,
   )
   const error = state.error ?? authError
+  const demoSignIn = mode === "signin"
 
   return (
     <div className="flex flex-1 flex-col gap-5">
@@ -34,21 +41,25 @@ export function LoginForm({
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-heading">Email</span>
           <input
+            key={`email-${mode}`}
             name="email"
             type="email"
             autoComplete="email"
             required
+            defaultValue={demoSignIn ? DEMO_SIGNIN.email : undefined}
             className="h-12 rounded-xl border-2 border-border bg-surface-5 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-black"
           />
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-heading">Password</span>
           <input
+            key={`password-${mode}`}
             name="password"
             type="password"
             autoComplete={mode === "signin" ? "current-password" : "new-password"}
             required
             minLength={8}
+            defaultValue={demoSignIn ? DEMO_SIGNIN.password : undefined}
             className="h-12 rounded-xl border-2 border-border bg-surface-5 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-black"
           />
         </label>
