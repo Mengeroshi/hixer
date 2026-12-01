@@ -78,6 +78,6 @@ tRPC routers are `post`, `store`, `mix`, and `checkout` in `src/server/api/root.
 
 Pey calls live in `src/server/pey.ts`. Read `.cursor/skills/pey/SKILL.md` before changing them. `checkout.createQr`, `createPush`, and `createPaymentLink` create the Pey payable and an `Order`. Amounts are the peso values already on the mix. Mix photos upload through UploadThing (`src/app/api/uploadthing`, `src/server/uploadthing.ts`).
 
-Screens live in `src/app`. Feature UI is in `src/app/_components`. Shared UI is in `src/components/ui`.
+Screens live in `src/app`. Feature UI is in `src/app/_components`. Shared UI is in `src/components/ui`. Read `.cursor/skills/neobrutalism/SKILL.md` before adding UI, and install the catalog component that matches. Do not add a custom component when that catalog already has one.
 
 Features ship through `.cursor/skills/github-memory/SKILL.md`: an issue exists before the branch, one commit closes it, then the pull request merges. Leave the spec in chat until the user says it is ready.
