@@ -43,6 +43,9 @@ export async function middleware(request: NextRequest) {
   const token = await getToken({
     req: request,
     secret: process.env.AUTH_SECRET,
+    // Production sets `__Secure-authjs.session-token`; without this, getToken
+    // looks for the non-secure name and auth'd pages redirect-loop with /login.
+    secureCookie: request.nextUrl.protocol === "https:",
   })
 
   if (!token) {
