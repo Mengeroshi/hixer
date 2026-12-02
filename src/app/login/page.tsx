@@ -1,14 +1,16 @@
-import { redirect } from "next/navigation"
+import { redirect } from "next/navigation";
 
-import { LoginForm } from "~/app/_components/login-form"
-import { auth } from "~/server/auth"
+import { LoginForm } from "~/app/_components/login-form";
+import { auth } from "~/server/auth";
 
 const authErrors: Record<string, string> = {
   CredentialsSignin: "Invalid email or password",
   AccessDenied: "Access denied",
   Configuration: "Auth is not configured yet. Set AUTH_SECRET.",
+  OAuthAccountNotLinked:
+    "An account with this email already exists. Sign in with email.",
   Default: "Something went wrong while signing in",
-}
+};
 
 function safeCallbackUrl(value: string | undefined) {
   if (
@@ -17,39 +19,38 @@ function safeCallbackUrl(value: string | undefined) {
     !value.startsWith("/login") &&
     !value.startsWith("/api/auth")
   ) {
-    return value
+    return value;
   }
-  return "/profile"
+  return "/profile";
 }
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; callbackUrl?: string }>
+  searchParams: Promise<{ error?: string; callbackUrl?: string }>;
 }) {
-  const params = await searchParams
-  const callbackUrl = safeCallbackUrl(params.callbackUrl)
-  const session = await auth()
+  const params = await searchParams;
+  const callbackUrl = safeCallbackUrl(params.callbackUrl);
+  const session = await auth();
   if (session?.user) {
-    redirect(callbackUrl)
+    redirect(callbackUrl);
   }
 
   const authError = params.error
     ? (authErrors[params.error] ?? authErrors.Default)
-    : undefined
+    : undefined;
 
   return (
-    <div className="min-h-dvh bg-neutral-200 text-foreground">
-      <div className="mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-background px-4 pb-6 pt-8">
-        <header className="mb-8">
-          <h1 className="text-3xl font-heading">Hixy</h1>
+    <div className="bg-secondary-background text-foreground min-h-dvh">
+      <div className="bg-surface-4 mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-y-auto px-4 pt-8 pb-6">
+        <header className="border-border bg-surface-3 shadow-shadow rounded-base mb-8 border-2 px-4 py-4">
+          <h1 className="font-heading text-3xl">Hixy</h1>
           <p className="mt-2 text-sm">
             Sign in to follow stores, save mixes, or run your own shop.
           </p>
         </header>
-
         <LoginForm authError={authError} callbackUrl={callbackUrl} />
       </div>
     </div>
-  )
+  );
 }

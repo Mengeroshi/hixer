@@ -1,43 +1,46 @@
-import { NextResponse } from "next/server"
-import type { NextRequest } from "next/server"
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 
-import { getToken } from "next-auth/jwt"
+import { getToken } from "next-auth/jwt";
 
-export const runtime = "nodejs"
+export const runtime = "nodejs";
 
 function isPublicPath(pathname: string) {
   if (
     pathname === "/" ||
     pathname === "/login" ||
+    pathname === "/sign-up" ||
     pathname.startsWith("/stores/") ||
     pathname.startsWith("/payment/") ||
     pathname.startsWith("/api/") ||
     pathname.startsWith("/_next/") ||
     pathname === "/favicon.ico"
   ) {
-    return true
+    return true;
   }
 
   // Public mix pages; create/edit stay protected
   if (pathname.startsWith("/mixes/")) {
-    return pathname !== "/mixes/new" && !/^\/mixes\/[^/]+\/edit$/.test(pathname)
+    return (
+      pathname !== "/mixes/new" && !/^\/mixes\/[^/]+\/edit$/.test(pathname)
+    );
   }
 
-  return false
+  return false;
 }
 
 function safeCallbackPath(pathname: string) {
   if (pathname.startsWith("/login") || pathname.startsWith("/api/auth")) {
-    return "/profile"
+    return "/profile";
   }
-  return pathname
+  return pathname;
 }
 
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl
+  const { pathname } = request.nextUrl;
 
   if (isPublicPath(pathname)) {
-    return NextResponse.next()
+    return NextResponse.next();
   }
 
   const token = await getToken({
@@ -46,17 +49,17 @@ export async function middleware(request: NextRequest) {
     // Production sets `__Secure-authjs.session-token`; without this, getToken
     // looks for the non-secure name and auth'd pages redirect-loop with /login.
     secureCookie: request.nextUrl.protocol === "https:",
-  })
+  });
 
   if (!token) {
-    const login = new URL("/login", request.url)
-    login.searchParams.set("callbackUrl", safeCallbackPath(pathname))
-    return NextResponse.redirect(login)
+    const login = new URL("/login", request.url);
+    login.searchParams.set("callbackUrl", safeCallbackPath(pathname));
+    return NextResponse.redirect(login);
   }
 
-  return NextResponse.next()
+  return NextResponse.next();
 }
 
 export const config = {
   matcher: ["/((?!_next/static|_next/image|.*\\..*).*)"],
-}
+};

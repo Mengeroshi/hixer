@@ -19,6 +19,8 @@ export const env = createEnv({
     PEY_API_KEY: z.string().min(1),
     PEY_BANK_ACCOUNT_ID: z.string().min(1).optional(),
     UPLOADTHING_TOKEN: z.string().min(1),
+    AUTH_GOOGLE_ID: z.string().min(1).optional(),
+    AUTH_GOOGLE_SECRET: z.string().min(1).optional(),
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
@@ -43,6 +45,8 @@ export const env = createEnv({
     PEY_API_KEY: process.env.PEY_API_KEY,
     PEY_BANK_ACCOUNT_ID: process.env.PEY_BANK_ACCOUNT_ID,
     UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
+    AUTH_GOOGLE_ID: process.env.AUTH_GOOGLE_ID,
+    AUTH_GOOGLE_SECRET: process.env.AUTH_GOOGLE_SECRET,
     NODE_ENV: process.env.NODE_ENV,
   },
   /**
