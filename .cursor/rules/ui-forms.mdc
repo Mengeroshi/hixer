@@ -1,0 +1,21 @@
+---
+description: Universal form layout for new and already-filled screens
+alwaysApply: true
+---
+
+# Universal UI
+
+Every form follows this. Use the Neobrutalism catalog (`progress`, `accordion`, `button`). Do not build a custom progress bar, accordion, or icon button.
+
+A form the person is filling for the first time:
+
+- Show one step at a time.
+- Each step has a descriptive title and subtitle.
+- Show a progress bar with the Progress component.
+
+A form that already has answers:
+
+- Show the whole form, not one step.
+- Group the fields into sections.
+- Each section is an Accordion the person can open and close.
+- Put back and confirm as icon buttons in the top corners: back on the left, confirm on the right. Use `Button` with `size="icon"`.
