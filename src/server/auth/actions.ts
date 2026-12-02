@@ -2,11 +2,19 @@
 
 import { hash } from "bcryptjs";
 import { AuthError } from "next-auth";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { env } from "~/env";
 import { signIn, signOut } from "~/server/auth";
 import { db } from "~/server/db";
 import { ensureOwnedStore } from "~/server/owned-store";
+import {
+  deleteSignupCookie,
+  JUST_SIGNED_UP_COOKIE,
+  setSignupCookie,
+  SIGNUP_ROLE_COOKIE,
+} from "~/server/auth/signup-cookie";
 
 const emailAuthSchema = z.object({
   email: z.string().email(),
@@ -95,6 +103,7 @@ export async function authenticateWithEmail(
     },
   });
   await ensureOwnedStore(user);
+  await setSignupCookie(JUST_SIGNED_UP_COOKIE, "1");
 
   try {
     await signIn("credentials", {
@@ -104,6 +113,7 @@ export async function authenticateWithEmail(
     });
   } catch (error) {
     if (error instanceof AuthError) {
+      await deleteSignupCookie(JUST_SIGNED_UP_COOKIE);
       return { error: "Could not sign you in after creating the account" };
     }
     throw error;
@@ -112,6 +122,46 @@ export async function authenticateWithEmail(
   return {};
 }
 
+async function signInWithProvider(
+  provider: "google",
+  configured: boolean,
+  missingMessage: string,
+  formData: FormData,
+): Promise<AuthActionState> {
+  if (!configured) {
+    return { error: missingMessage };
+  }
+
+  const fromSignUp = formData.get("signup") === "1";
+  if (fromSignUp) {
+    const role = formData.get("role") === "store" ? "store" : "explore";
+    await setSignupCookie(SIGNUP_ROLE_COOKIE, role);
+  }
+
+  await signIn(provider, {
+    redirectTo: fromSignUp ? "/sign-up/continue" : safeRedirectTo(formData),
+  });
+
+  return {};
+}
+
+export async function signInWithGoogle(
+  _prev: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  return signInWithProvider(
+    "google",
+    Boolean(env.AUTH_GOOGLE_ID && env.AUTH_GOOGLE_SECRET),
+    "Google sign-in is not configured yet.",
+    formData,
+  );
+}
+
 export async function signOutAction() {
   await signOut({ redirectTo: "/login" });
+}
+
+export async function finishSignUp() {
+  await deleteSignupCookie(JUST_SIGNED_UP_COOKIE);
+  redirect("/start");
 }
