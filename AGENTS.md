@@ -83,4 +83,6 @@ Pey calls live in `src/server/pey.ts`. Read `.cursor/skills/pey/SKILL.md` before
 
 Screens live in `src/app`. Feature UI is in `src/app/_components`. Shared UI is in `src/components/ui`. Read `.cursor/skills/neobrutalism/SKILL.md` before adding UI, and install the catalog component that matches. Do not add a custom component when that catalog already has one.
 
+A new form is one step at a time, with a descriptive title, a subtitle, and a Progress bar. A form that already has answers shows every field, grouped into Accordion sections the person can open and close, with back and confirm as icon buttons in the top corners.
+
 Features ship through `.cursor/skills/github-memory/SKILL.md`: an issue exists before the branch, one commit closes it, then the pull request merges. Leave the spec in chat until the user says it is ready.

@@ -11,6 +11,8 @@ A feature file in `src/app/_components` composes those components. It does not r
 
 When two rows are close, use the choice in reference.md. Open `https://www.neobrutalism.dev/docs/<slug>` and follow those props. Do not invent a third component.
 
+A new form shows one step at a time, with a title, a subtitle, and `progress`. A form that already has answers shows every field inside `accordion` sections, and uses `button` at `size="icon"` for back (top left) and confirm (top right).
+
 ## Already in this repo
 
 `src/styles/globals.css` already has the palette, `shadow-shadow`, and `rounded-base`. Do not run `shadcn init` and do not add a styling registry over that file.
