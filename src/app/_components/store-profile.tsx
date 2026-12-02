@@ -125,10 +125,10 @@ export function StoreProfile({
   ]
 
   return (
-    <div className="min-h-dvh bg-neutral-200 text-foreground">
-      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-background">
+    <div className="bg-secondary-background min-h-dvh text-foreground">
+      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-5">
         <div className="flex-1 overflow-y-auto px-4 pb-28">
-          <header className="grid grid-cols-[1fr_auto_1fr] items-center py-4">
+          <header className="border-border bg-surface-2 -mx-4 grid grid-cols-[1fr_auto_1fr] items-center border-b-2 px-4 py-4">
             <span />
             <h1 className="text-base font-heading">{store.handle}</h1>
             <div className="flex justify-end">

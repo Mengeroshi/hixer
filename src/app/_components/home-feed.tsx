@@ -18,10 +18,10 @@ export type FeedMix = {
 
 export function HomeFeed({ mixes }: { mixes: FeedMix[] }) {
   return (
-    <div className="min-h-dvh bg-neutral-200 text-foreground">
-      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-background">
+    <div className="bg-secondary-background min-h-dvh text-foreground">
+      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-5">
         <div className="flex-1 overflow-y-auto pb-28">
-          <header className="sticky top-0 z-10 border-b-2 border-border bg-background/95 px-4 py-4 backdrop-blur-sm">
+          <header className="border-border bg-surface-2 sticky top-0 z-10 border-b-2 px-4 py-4">
             <h1 className="text-center text-xl font-heading tracking-tight">
               Hixy
             </h1>
