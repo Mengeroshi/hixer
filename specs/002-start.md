@@ -145,7 +145,7 @@ Empty: step one and the progress bar. Error: the message under the field and the
 
 Both procedures are `protectedProcedure` and write only the session user's row. An explorer who calls `store.saveStart`, or a store who calls `user.saveStart`, gets UNAUTHORIZED.
 
-`/sign-up` currently sends every signed-in visitor to `/sign-up/continue`. Change that so a signed-in person with `profileReady` false stays on `/sign-up`. A finished account still redirects as it does today.
+`/sign-up` keeps a signed-in person with `profileReady` false on the page. A finished account still redirects to `/sign-up/continue`.
 
 ## 📁 Files
 

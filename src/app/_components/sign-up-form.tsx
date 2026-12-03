@@ -34,8 +34,8 @@ export function SignUpForm() {
   return (
     <div className="flex flex-1 flex-col gap-5">
       <ToggleGroup
-        className="bg-surface-3 w-full rounded-base border-2 border-border p-1"
-        orientation="vertical"
+        className="bg-surface-5! w-full items-stretch rounded-base border-2 border-border p-1"
+        orientation="horizontal"
         value={[role]}
         onValueChange={(next) => {
           const picked = next[0];
@@ -46,13 +46,13 @@ export function SignUpForm() {
       >
         <ToggleGroupItem
           value="explore"
-          className="h-auto w-full px-3 py-3 text-left whitespace-normal"
+          className="border-transparent! bg-transparent! shadow-none data-pressed:border-border! data-pressed:bg-surface-2! data-pressed:shadow-shadow aria-pressed:border-border! aria-pressed:bg-surface-2! aria-pressed:shadow-shadow h-auto! min-w-0 flex-1 shrink self-stretch px-3 py-3 text-center whitespace-normal"
         >
           👀 Quiero explorar Hixy
         </ToggleGroupItem>
         <ToggleGroupItem
           value="store"
-          className="h-auto w-full px-3 py-3 text-left whitespace-normal"
+          className="border-transparent! bg-transparent! shadow-none data-pressed:border-border! data-pressed:bg-surface-2! data-pressed:shadow-shadow aria-pressed:border-border! aria-pressed:bg-surface-2! aria-pressed:shadow-shadow h-auto! min-w-0 flex-1 shrink self-stretch px-3 py-3 text-center whitespace-normal"
         >
           🏪 Quiero vender en Hixy (tengo un negocio)
         </ToggleGroupItem>
@@ -61,7 +61,7 @@ export function SignUpForm() {
       <p className="text-sm">Sign up con</p>
 
       {error ? (
-        <Alert>
+        <Alert className="bg-surface-5!">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -69,7 +69,7 @@ export function SignUpForm() {
       <form action={googleAction}>
         <input type="hidden" name="signup" value="1" />
         <input type="hidden" name="role" value={role} />
-        <Button type="submit" disabled={googlePending} className="w-full">
+        <Button type="submit" disabled={googlePending} className="bg-surface-1! w-full">
           <GoogleMark />
           Google
         </Button>
@@ -77,7 +77,7 @@ export function SignUpForm() {
 
       <Button
         type="button"
-        className="w-full"
+        className="bg-surface-3! w-full"
         onClick={() => setShowEmail(true)}
       >
         Email
@@ -98,7 +98,7 @@ export function SignUpForm() {
               type="email"
               autoComplete="email"
               required
-              className="bg-surface-5"
+              className="bg-surface-5!"
             />
           </Field>
           <Field>
@@ -110,10 +110,10 @@ export function SignUpForm() {
               autoComplete="new-password"
               required
               minLength={8}
-              className="bg-surface-5"
+              className="bg-surface-5!"
             />
           </Field>
-          <Button type="submit" disabled={emailPending} className="w-full">
+          <Button type="submit" disabled={emailPending} className="bg-surface-2! w-full">
             Create account
           </Button>
         </form>
