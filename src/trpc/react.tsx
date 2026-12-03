@@ -48,6 +48,14 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
           enabled: (op) =>
             process.env.NODE_ENV === "development" ||
             (op.direction === "down" && op.result instanceof Error),
+          // Next.js treats console.error as a dev-overlay issue. A rejected
+          // mutation is already shown on the form, so log it without that.
+          console: {
+            log: console.log,
+            error: (...args: unknown[]) => {
+              console.log(...args);
+            },
+          },
         }),
         httpBatchStreamLink({
           transformer: SuperJSON,

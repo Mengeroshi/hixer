@@ -2,8 +2,10 @@ import "~/styles/globals.css";
 
 import { type Metadata } from "next";
 import { Geist } from "next/font/google";
+import { cookies } from "next/headers";
 
 import { ViewCartBar } from "~/app/_components/view-cart-bar";
+import { Toaster } from "~/components/ui/toast";
 import { TRPCReactProvider } from "~/trpc/react";
 
 export const metadata: Metadata = {
@@ -17,15 +19,19 @@ const geist = Geist({
   variable: "--font-geist-sans",
 });
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const locale = (await cookies()).get("hixy-locale")?.value;
+  const lang = locale === "es" || locale === "en" ? locale : "en";
+
   return (
-    <html lang="en" className={`${geist.variable}`}>
-      <body>
+    <html lang={lang} className={`${geist.variable}`}>
+      <body className="relative isolate">
         <TRPCReactProvider>
           {children}
           <ViewCartBar />
+          <Toaster />
         </TRPCReactProvider>
       </body>
     </html>

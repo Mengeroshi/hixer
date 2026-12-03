@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 
 export const SIGNUP_ROLE_COOKIE = "hixy-signup-role";
 export const JUST_SIGNED_UP_COOKIE = "hixy-just-signed-up";
+export const AUTH_NEXT_COOKIE = "hixy-auth-next";
 
 const options = {
   httpOnly: true,

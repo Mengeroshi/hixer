@@ -2,6 +2,7 @@ import { checkoutRouter } from "~/server/api/routers/checkout";
 import { mixRouter } from "~/server/api/routers/mix";
 import { postRouter } from "~/server/api/routers/post";
 import { storeRouter } from "~/server/api/routers/store";
+import { userRouter } from "~/server/api/routers/user";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 
 /**
@@ -11,6 +12,7 @@ import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
  */
 export const appRouter = createTRPCRouter({
   post: postRouter,
+  user: userRouter,
   store: storeRouter,
   mix: mixRouter,
   checkout: checkoutRouter,

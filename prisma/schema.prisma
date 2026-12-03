@@ -31,8 +31,14 @@ model Store {
     id          String   @id @default(cuid())
     slug        String   @unique
     name        String
-    handle      String
+    handle      String   @unique
     bio         String   @default("")
+    phone       String?
+    countryCode String   @default("+52")
+    city        String   @default("")
+    state       String   @default("")
+    country     String   @default("")
+    locale      String   @default("es")
     followers   String   @default("0")
     following   Int      @default(0)
     payoutName  String   @default("")
@@ -43,6 +49,8 @@ model Store {
     orders      Order[]
     createdAt   DateTime @default(now())
     updatedAt   DateTime @updatedAt
+
+    @@unique([countryCode, phone])
 }
 
 model Mix {
@@ -106,12 +114,23 @@ model User {
     image         String?
     passwordHash  String?
     isStore       Boolean   @default(false)
+    username      String?   @unique
+    sex           String?
+    phone         String?
+    countryCode   String    @default("+52")
+    birthDate     DateTime? @db.Date
+    city          String?
+    state         String?
+    country       String?
+    profileReady  Boolean   @default(true)
     accounts      Account[]
     sessions      Session[]
     posts         Post[]
     store         Store?
     authoredMixes Mix[]
     orders        Order[]
+
+    @@unique([countryCode, phone])
 }
 
 /// Checkout order backed by a Pey transaction (CoDi QR / push / payment link).

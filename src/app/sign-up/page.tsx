@@ -2,11 +2,18 @@ import { redirect } from "next/navigation";
 
 import { SignUpForm } from "~/app/_components/sign-up-form";
 import { auth } from "~/server/auth";
+import { db } from "~/server/db";
 
 export default async function SignUpPage() {
   const session = await auth();
   if (session?.user) {
-    redirect("/sign-up/continue");
+    const user = await db.user.findUnique({
+      where: { id: session.user.id },
+      select: { profileReady: true },
+    });
+    if (user?.profileReady !== false) {
+      redirect("/sign-up/continue");
+    }
   }
 
   return (

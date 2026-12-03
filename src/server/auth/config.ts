@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { env } from "~/env";
 import { db } from "~/server/db";
+import { usernameFromGoogle } from "~/server/auth/google-profile";
 import {
   deleteSignupCookie,
   JUST_SIGNED_UP_COOKIE,
@@ -104,9 +105,20 @@ export const authConfig = {
       if (provider === "google" && user.id) {
         if (isNewUser) {
           const role = await readSignupCookie(SIGNUP_ROLE_COOKIE);
+          const username = usernameFromGoogle(user.email, user.name);
+          const taken = username
+            ? await db.user.findFirst({
+                where: { username, NOT: { id: user.id } },
+                select: { id: true },
+              })
+            : null;
           await db.user.update({
             where: { id: user.id },
-            data: { isStore: role === "store" },
+            data: {
+              isStore: role === "store",
+              profileReady: false,
+              ...(username && !taken ? { username } : {}),
+            },
           });
           const { ensureOwnedStore } = await import("~/server/owned-store");
           await ensureOwnedStore({
