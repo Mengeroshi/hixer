@@ -6,12 +6,14 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { env } from "~/env";
-import { signIn, signOut } from "~/server/auth";
+import { auth, signIn, signOut } from "~/server/auth";
 import { db } from "~/server/db";
 import { ensureOwnedStore } from "~/server/owned-store";
 import {
+  AUTH_NEXT_COOKIE,
   deleteSignupCookie,
   JUST_SIGNED_UP_COOKIE,
+  readSignupCookie,
   setSignupCookie,
   SIGNUP_ROLE_COOKIE,
 } from "~/server/auth/signup-cookie";
@@ -84,6 +86,23 @@ export async function authenticateWithEmail(
   const redirectTo = safeRedirectTo(formData);
 
   if (parsed.data.mode === "signin") {
+    const existing = await db.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (!existing) {
+      const passwordHash = await hash(parsed.data.password, 10);
+      const user = await db.user.create({
+        data: {
+          email,
+          passwordHash,
+          isStore: false,
+          profileReady: false,
+        },
+      });
+      await ensureOwnedStore(user);
+      return signInCredentials(email, parsed.data.password, "/start");
+    }
     return signInCredentials(email, parsed.data.password, redirectTo);
   }
 
@@ -100,6 +119,7 @@ export async function authenticateWithEmail(
       email,
       passwordHash,
       isStore: parsed.data.isStore,
+      profileReady: false,
     },
   });
   await ensureOwnedStore(user);
@@ -109,7 +129,7 @@ export async function authenticateWithEmail(
     await signIn("credentials", {
       email,
       password: parsed.data.password,
-      redirectTo,
+      redirectTo: "/sign-up/continue",
     });
   } catch (error) {
     if (error instanceof AuthError) {
@@ -136,10 +156,14 @@ async function signInWithProvider(
   if (fromSignUp) {
     const role = formData.get("role") === "store" ? "store" : "explore";
     await setSignupCookie(SIGNUP_ROLE_COOKIE, role);
+    await deleteSignupCookie(AUTH_NEXT_COOKIE);
+  } else {
+    await deleteSignupCookie(SIGNUP_ROLE_COOKIE);
+    await setSignupCookie(AUTH_NEXT_COOKIE, safeRedirectTo(formData));
   }
 
   await signIn(provider, {
-    redirectTo: fromSignUp ? "/sign-up/continue" : safeRedirectTo(formData),
+    redirectTo: "/sign-up/continue",
   });
 
   return {};
@@ -163,5 +187,21 @@ export async function signOutAction() {
 
 export async function finishSignUp() {
   await deleteSignupCookie(JUST_SIGNED_UP_COOKIE);
+  await deleteSignupCookie(AUTH_NEXT_COOKIE);
   redirect("/start");
+}
+
+export async function resumeAfterSignIn() {
+  const next = await readSignupCookie(AUTH_NEXT_COOKIE);
+  await deleteSignupCookie(AUTH_NEXT_COOKIE);
+  if (
+    next?.startsWith("/") &&
+    !next.startsWith("//") &&
+    !next.startsWith("/login") &&
+    !next.startsWith("/api/auth")
+  ) {
+    redirect(next);
+  }
+  const session = await auth();
+  redirect(session?.user.isStore ? "/profile" : "/");
 }

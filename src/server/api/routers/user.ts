@@ -1,0 +1,107 @@
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+
+import { isStartPhone } from "~/lib/phone";
+import { assertPhoneAvailable } from "~/server/account-phone";
+import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { storeProfilePicture } from "~/server/profile-image";
+
+const explorerInput = z.object({
+  name: z.string().trim().min(1),
+  username: z.string().trim(),
+  sex: z.enum(["mujer", "hombre", "otro"]),
+  phone: z.object({
+    phone: z.string().trim(),
+    countryCode: z.string().trim(),
+  }),
+  birthDate: z.string().trim(),
+  city: z.string().trim().min(1),
+  state: z.string().trim().min(1),
+  country: z.string().trim().min(1),
+  image: z.string().trim().optional(),
+});
+
+function mexicoToday() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Mexico_City",
+  }).format(new Date());
+}
+
+export const userRouter = createTRPCRouter({
+  saveStart: protectedProcedure
+    .input(explorerInput)
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.session.user.isStore) {
+        throw new TRPCError({ code: "UNAUTHORIZED" });
+      }
+
+      if (!isStartPhone(input.phone)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Escribe un número de 10 dígitos.",
+        });
+      }
+
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(input.birthDate) ||
+        input.birthDate >= mexicoToday()
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige una fecha de nacimiento.",
+        });
+      }
+
+      const username = input.username.toLowerCase();
+      if (!/^[a-z0-9.]{3,20}$/.test(username)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Usa de 3 a 20 letras, números o puntos.",
+        });
+      }
+
+      await assertPhoneAvailable(ctx.db, input.phone, {
+        userId: ctx.session.user.id,
+      });
+
+      const taken = await ctx.db.user.findFirst({
+        where: { username, NOT: { id: ctx.session.user.id } },
+        select: { id: true },
+      });
+      if (taken) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Ese username ya existe.",
+        });
+      }
+
+      const current = await ctx.db.user.findUnique({
+        where: { id: ctx.session.user.id },
+        select: { image: true },
+      });
+      const image = await storeProfilePicture(
+        current?.image ?? null,
+        username,
+        input.image,
+      );
+
+      await ctx.db.user.update({
+        where: { id: ctx.session.user.id },
+        data: {
+          name: input.name,
+          username,
+          sex: input.sex,
+          phone: input.phone.phone,
+          countryCode: input.phone.countryCode,
+          birthDate: new Date(`${input.birthDate}T00:00:00.000Z`),
+          city: input.city,
+          state: input.state,
+          country: input.country,
+          image,
+          profileReady: true,
+        },
+      });
+
+      return { ok: true as const };
+    }),
+});

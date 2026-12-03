@@ -12,6 +12,8 @@ A form the person is filling for the first time:
 - Show one step at a time.
 - Each step has a descriptive title and subtitle.
 - Show a progress bar with the Progress component.
+- Pin Siguiente to the bottom of the screen. On the last step that button says Listo and stays in the same place.
+- Disable that button until every required field on the current step is filled.
 
 A form that already has answers:
 

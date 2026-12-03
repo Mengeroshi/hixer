@@ -1,8 +1,11 @@
-import { signOut } from "~/server/auth"
+import { redirect } from "next/navigation"
+
 import { db } from "~/server/db"
 
 function slugify(value: string) {
   const base = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
@@ -44,8 +47,9 @@ export async function ensureOwnedStore(user: {
     select: { id: true },
   })
   if (!owner) {
-    // Stale JWT after DB reset. Must clear cookie — login↔profile redirect loops otherwise
-    await signOut({ redirectTo: "/login" })
+    // Stale JWT after the user was deleted. signOut sets a cookie, which a
+    // Server Component cannot do, so the route handler clears the session.
+    redirect("/api/auth/clear-session")
   }
 
   const label = profileLabel(user)
