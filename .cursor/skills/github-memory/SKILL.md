@@ -36,8 +36,6 @@ None.
 
 Title: `feat: <verb phrase>` or `fix: <verb phrase>`.
 
-Before ship, update the spec with `## Deltas` / Done-when checks only. Do not rewrite Outcome, Flow, or API unless schema or API changed.
-
 ## While the context is open
 
 Edit locally. Do not publish the issue. Do not create a branch. Do not commit or push.
@@ -50,11 +48,12 @@ Do not run the session-start scan mid-feature.
 
 When the context is full, do these in order. The issue exists before the commit.
 
-1. Search `gh issue list --search "<words>" --state all`. Reuse a match only if it is this same feature. Otherwise `gh issue create` with the title and the thin body above.
-2. From the current `main` work, `git checkout -b <n>-<slug>`. `<slug>` is the title after the prefix, kebab-case, four words or fewer. Example: issue 12 `feat: persist session on the issue` → `12-persist-session`.
-3. One commit on that branch. Subject is the issue title. Body includes `Closes #<n>`.
-4. Push, then `gh pr create` with that title and a short body: 1–3 Summary bullets and `Closes #<n>`. No Test plan unless the user asks. Then `gh pr merge`.
-5. Stop if the merge fails. Do not force-push or skip hooks.
+1. Update the working `specs/<nnn>-<slug>.md` with every relevant change from this feature (routes, copy, API, schema, UI decisions, Done when). Append or refresh `## Deltas` for polish that did not change the product shape. Rewrite Outcome, Flow, Screens, API, or Data only when those actually changed. The issue Spec path must point at this file. Skip this step only when there is no feature spec (tooling/skills-only work).
+2. Search `gh issue list --search "<words>" --state all`. Reuse a match only if it is this same feature. Otherwise `gh issue create` with the title and the thin body above (Done when copied from the updated spec).
+3. From the current `main` work, `git checkout -b <n>-<slug>`. `<slug>` is the title after the prefix, kebab-case, four words or fewer. Example: issue 12 `feat: persist session on the issue` → `12-persist-session`.
+4. One commit on that branch. Include the updated spec. Subject is the issue title. Body includes `Closes #<n>`.
+5. Push, then `gh pr create` with that title and a short body: 1–3 Summary bullets and `Closes #<n>`. No Test plan unless the user asks. Then `gh pr merge`.
+6. Stop if the merge fails. Do not force-push or skip hooks.
 
 After merge, that issue is the record. Do not also write a changelog or a decision doc.
 

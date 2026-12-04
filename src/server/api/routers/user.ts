@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { cookies } from "next/headers";
 import { z } from "zod";
 
 import { isStartPhone } from "~/lib/phone";
@@ -18,6 +19,7 @@ const explorerInput = z.object({
   city: z.string().trim().min(1),
   state: z.string().trim().min(1),
   country: z.string().trim().min(1),
+  locale: z.enum(["en", "es"]).optional(),
   image: z.string().trim().optional(),
 });
 
@@ -99,9 +101,41 @@ export const userRouter = createTRPCRouter({
           country: input.country,
           image,
           profileReady: true,
+          ...(input.locale ? { locale: input.locale } : {}),
         },
       });
 
+      if (input.locale) {
+        const jar = await cookies();
+        jar.set("hixy-locale", input.locale, {
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 365,
+          secure: process.env.NODE_ENV === "production",
+        });
+      }
+
       return { ok: true as const };
     }),
+
+  deleteAccount: protectedProcedure.mutation(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+
+    await ctx.db.$transaction(async (tx) => {
+      const store = await tx.store.findUnique({
+        where: { ownerId: userId },
+        select: { id: true },
+      });
+      if (store) {
+        await tx.store.delete({ where: { id: store.id } });
+      }
+      await tx.user.delete({ where: { id: userId } });
+    });
+
+    const jar = await cookies();
+    jar.delete("hixy-locale");
+
+    return { ok: true as const };
+  }),
 });

@@ -409,7 +409,7 @@ export function StoreProfile({
           <div className="mt-4 flex gap-2">
             {canManage ? (
               <Link
-                href="/start"
+                href="/edit-profile"
                 className={buttonVariants({
                   variant: "noShadow",
                   className: "h-11 flex-1 rounded-xl bg-surface-5! text-foreground",

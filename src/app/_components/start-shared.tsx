@@ -6,6 +6,16 @@ import Link from "next/link";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "~/components/ui/alert-dialog";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { Calendar } from "~/components/ui/calendar";
 import { Field, FieldError } from "~/components/ui/field";
@@ -19,15 +29,26 @@ import {
 import { Progress } from "~/components/ui/progress";
 import { Slider } from "~/components/ui/slider";
 import { toast } from "~/components/ui/toast";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import {
   ProfileBlobatar,
   profileBlobatarTraits,
 } from "~/app/_components/profile-avatar";
 import { type StartPhone } from "~/lib/phone";
 import { profilePhotoName } from "~/lib/profile-photo";
+import { api } from "~/trpc/react";
 
 export function notify(type: "success" | "error", title: string) {
   toast.add({ type, title });
+}
+
+/** Skip SSR for Base UI trees whose useId values diverge on hydrate. */
+export function useHasMounted() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  return mounted;
 }
 
 export type Place = {
@@ -97,11 +118,15 @@ export function StepFrame({
 export function CornerActions({
   onConfirm,
   onBack,
+  backHref = "/sign-up",
   pending,
+  confirmDisabled = false,
 }: {
   onConfirm: () => void;
   onBack?: () => void;
+  backHref?: string;
   pending: boolean;
+  confirmDisabled?: boolean;
 }) {
   return (
     <div className="mb-6 flex items-center justify-between">
@@ -118,28 +143,107 @@ export function CornerActions({
         </Button>
       ) : (
         <Link
-          href="/sign-up"
+          href={backHref}
           aria-label="Regresar"
-        className={buttonVariants({
-          size: "icon",
-          variant: "neutral",
-          className: "bg-surface-4!",
-        })}
-      >
-        <ArrowLeft />
-      </Link>
+          className={buttonVariants({
+            size: "icon",
+            variant: "neutral",
+            className: "bg-surface-4!",
+          })}
+        >
+          <ArrowLeft />
+        </Link>
       )}
       <Button
         type="button"
         size="icon"
         aria-label="Listo"
         className="bg-surface-2!"
-        disabled={pending}
+        disabled={pending || confirmDisabled}
         onClick={onConfirm}
       >
         <Check />
       </Button>
     </div>
+  );
+}
+
+const localeToggleItemClass =
+  "bg-surface-5! text-foreground shadow-shadow data-pressed:translate-x-boxShadowX data-pressed:translate-y-boxShadowY data-pressed:bg-surface-2! data-pressed:shadow-none";
+
+export function LocaleToggle({
+  value,
+  onChange,
+}: {
+  value: "en" | "es";
+  onChange: (locale: "en" | "es") => void;
+}) {
+  return (
+    <ToggleGroup
+      value={[value === "en" ? "English" : "Spanish"]}
+      onValueChange={(next) => {
+        const choice = next[0];
+        if (choice === "English" || choice === "Spanish") {
+          onChange(choice === "English" ? "en" : "es");
+        }
+      }}
+    >
+      <ToggleGroupItem className={localeToggleItemClass} value="English">
+        English
+      </ToggleGroupItem>
+      <ToggleGroupItem className={localeToggleItemClass} value="Spanish">
+        Spanish
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
+export function DeleteAccountControl() {
+  const [open, setOpen] = useState(false);
+  const remove = api.user.deleteAccount.useMutation({
+    onSuccess() {
+      window.location.assign("/api/auth/clear-session");
+    },
+    onError(mutationError) {
+      notify("error", mutationError.message);
+    },
+  });
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger
+        render={
+          <Button
+            type="button"
+            variant="neutral"
+            className="bg-surface-1! mt-6 w-full"
+          />
+        }
+      >
+        Delete account
+      </AlertDialogTrigger>
+      <AlertDialogContent className="bg-surface-5">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete account?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This permanently deletes your account and cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="bg-surface-4!" disabled={remove.isPending}>
+            Cancel
+          </AlertDialogCancel>
+          <Button
+            type="button"
+            className="bg-surface-1!"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
+            Delete
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -259,12 +363,14 @@ export function ProfilePhoto({
   image,
   error,
   onRemove,
+  onPick,
 }: {
   ref?: React.Ref<ProfilePhotoHandle>;
   name: string;
   image: string;
   error?: string;
   onRemove: () => void;
+  onPick?: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const areaRef = useRef<Area | null>(null);
@@ -415,6 +521,7 @@ export function ProfilePhoto({
                 const value = Array.isArray(next) ? next[0] : next;
                 if (typeof value === "number") {
                   setZoom(value);
+                  onPick?.();
                 }
               }}
             />
@@ -442,6 +549,7 @@ export function ProfilePhoto({
             setZoom(1);
             setReadyUrl(url);
             setUploadError(undefined);
+            onPick?.();
           }}
         />
         <div className="grid grid-cols-2 gap-2">
