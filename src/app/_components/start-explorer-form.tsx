@@ -20,6 +20,8 @@ import { useUploadThing } from "~/utils/uploadthing";
 import {
   BirthDateField,
   CornerActions,
+  DeleteAccountControl,
+  LocaleToggle,
   mexicoToday,
   PhoneField,
   formSectionClass,
@@ -32,6 +34,7 @@ import {
   TextField,
   notify,
   uploadProfilePhoto,
+  useHasMounted,
 } from "./start-shared";
 
 const steps = [
@@ -47,6 +50,17 @@ const steps = [
   },
 ] as const;
 
+const finishedSections = [
+  steps[0],
+  steps[1],
+  steps[2],
+  steps[3],
+  steps[4],
+  steps[5],
+  { title: "Idioma", subtitle: "English o Spanish" },
+  steps[6],
+] as const;
+
 type Sex = "mujer" | "hombre" | "otro";
 
 export type ExplorerStartValues = {
@@ -58,6 +72,7 @@ export type ExplorerStartValues = {
   city: string;
   state: string;
   country: string;
+  locale: "en" | "es";
 };
 
 const sexes = [
@@ -76,10 +91,12 @@ export function StartExplorerForm({
   initial: ExplorerStartValues;
 }) {
   const router = useRouter();
+  const mounted = useHasMounted();
   const [step, setStep] = useState(0);
   const [review, setReview] = useState(false);
   const [values, setValues] = useState(initial);
   const [photo, setPhoto] = useState(image);
+  const [photoTouched, setPhotoTouched] = useState(false);
   const photoRef = useRef<ProfilePhotoHandle>(null);
   const photoFile = useRef<File | null>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -88,7 +105,7 @@ export function StartExplorerForm({
   const save = api.user.saveStart.useMutation({
     onSuccess() {
       notify("success", "Listo");
-      router.push("/");
+      router.push(profileReady ? "/profile" : "/");
     },
     onError(mutationError) {
       const message = mutationError.message;
@@ -116,6 +133,20 @@ export function StartExplorerForm({
     setErrors({});
     setValues((current) => ({ ...current, ...next }));
   }
+
+  const dirty =
+    values.name !== initial.name ||
+    values.username !== initial.username ||
+    values.sex !== initial.sex ||
+    values.phone.phone !== initial.phone.phone ||
+    values.phone.countryCode !== initial.phone.countryCode ||
+    values.birthDate !== initial.birthDate ||
+    values.city !== initial.city ||
+    values.state !== initial.state ||
+    values.country !== initial.country ||
+    values.locale !== initial.locale ||
+    photo !== image ||
+    photoTouched;
 
   function validate(index: number) {
     if (index === 0 && values.name.trim().length === 0) {
@@ -146,12 +177,31 @@ export function StartExplorerForm({
     return undefined;
   }
 
+  function validateFinished(index: number) {
+    if (index === 6) {
+      return undefined;
+    }
+    if (index === 7) {
+      return validate(6);
+    }
+    return validate(index);
+  }
+
   async function submit() {
     const nextErrors: Record<number, string> = {};
-    for (let index = 0; index < steps.length; index += 1) {
-      const message = validate(index);
-      if (message) {
-        nextErrors[index] = message;
+    if (profileReady) {
+      for (let index = 0; index < finishedSections.length; index += 1) {
+        const message = validateFinished(index);
+        if (message) {
+          nextErrors[index] = message;
+        }
+      }
+    } else {
+      for (let index = 0; index < steps.length; index += 1) {
+        const message = validate(index);
+        if (message) {
+          nextErrors[index] = message;
+        }
       }
     }
     const first = Number(Object.keys(nextErrors)[0]);
@@ -184,6 +234,7 @@ export function StartExplorerForm({
       state: values.state.trim(),
       country: values.country.trim(),
       image: framed,
+      ...(profileReady ? { locale: values.locale } : {}),
     });
   }
 
@@ -273,7 +324,11 @@ export function StartExplorerForm({
           name={values.username}
           image={photo}
           error={errors[2]}
-          onRemove={() => setPhoto("")}
+          onRemove={() => {
+            setPhoto("");
+            setPhotoTouched(true);
+          }}
+          onPick={() => setPhotoTouched(true)}
         />
       );
     }
@@ -289,10 +344,10 @@ export function StartExplorerForm({
               }
             }}
           >
-            {sexes.map((option, index) => (
+            {sexes.map((option, optionIndex) => (
               <div
                 key={option.value}
-                className={`${formSectionClass(index === 2 ? 4 : index)} flex items-center gap-2 rounded-base border-2 border-border px-3 py-2`}
+                className={`${formSectionClass(optionIndex === 2 ? 4 : optionIndex)} flex items-center gap-2 rounded-base border-2 border-border px-3 py-2`}
               >
                 <RadioGroupItem
                   value={option.value}
@@ -341,36 +396,73 @@ export function StartExplorerForm({
     );
   }
 
+  function finishedField(index: number) {
+    if (index === 6) {
+      return (
+        <LocaleToggle
+          value={values.locale}
+          onChange={(locale) => patch({ locale })}
+        />
+      );
+    }
+    if (index === 7) {
+      return (
+        <PlaceFields
+          place={{
+            city: values.city,
+            state: values.state,
+            country: values.country,
+          }}
+          errors={
+            errors[7]
+              ? { city: errors[7], state: errors[7], country: errors[7] }
+              : {}
+          }
+          onChange={(place) => patch(place)}
+        />
+      );
+    }
+    return field(index);
+  }
+
   const current = steps[step] ?? steps[0];
 
   if (profileReady || review) {
+    const sections = profileReady ? finishedSections : steps;
     return (
       <StartShell>
         <div className="min-h-0 flex-1 overflow-y-auto">
-        <CornerActions
-          pending={save.isPending || photoUploading}
-          onConfirm={submit}
-          onBack={
-            review && !profileReady ? () => setReview(false) : undefined
-          }
-        />
-        <Accordion
-          multiple
-          defaultValue={steps.map((item) => item.title)}
-          className="flex flex-col gap-3"
-        >
-          {steps.map((item, index) => (
-            <AccordionItem key={item.title} value={item.title}>
-              <AccordionTrigger className={formSectionClass(index)}>
-                {item.title}
-              </AccordionTrigger>
-              <AccordionContent className="bg-surface-5">
-                <p className="mb-3 text-sm">{item.subtitle}</p>
-                {field(index)}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
+          <CornerActions
+            pending={save.isPending || photoUploading}
+            confirmDisabled={profileReady && !dirty}
+            onConfirm={submit}
+            backHref={profileReady ? "/profile" : "/sign-up"}
+            onBack={
+              review && !profileReady ? () => setReview(false) : undefined
+            }
+          />
+          {mounted ? (
+            <>
+              <Accordion
+                multiple
+                defaultValue={sections.map((item) => item.title)}
+                className="flex flex-col gap-3"
+              >
+                {sections.map((item, index) => (
+                  <AccordionItem key={item.title} value={item.title}>
+                    <AccordionTrigger className={formSectionClass(index)}>
+                      {item.title}
+                    </AccordionTrigger>
+                    <AccordionContent className="bg-surface-5">
+                      <p className="mb-3 text-sm">{item.subtitle}</p>
+                      {profileReady ? finishedField(index) : field(index)}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+              {profileReady ? <DeleteAccountControl /> : null}
+            </>
+          ) : null}
         </div>
       </StartShell>
     );

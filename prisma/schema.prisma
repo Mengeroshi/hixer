@@ -136,6 +136,7 @@ model User {
     city          String?
     state         String?
     country       String?
+    locale        String    @default("es")
     profileReady  Boolean   @default(true)
     accounts      Account[]
     sessions      Session[]

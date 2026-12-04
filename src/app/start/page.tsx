@@ -25,6 +25,7 @@ export default async function StartPage() {
       city: true,
       state: true,
       country: true,
+      locale: true,
       profileReady: true,
       store: {
         select: {
@@ -44,6 +45,10 @@ export default async function StartPage() {
   if (!user) {
     // Stale JWT after the user was deleted. The route handler clears the cookie.
     redirect("/api/auth/clear-session");
+  }
+
+  if (user.profileReady) {
+    redirect("/profile");
   }
 
   if (user.isStore) {
@@ -90,6 +95,7 @@ export default async function StartPage() {
         city: user.city ?? "",
         state: user.state ?? "",
         country: user.country ?? "",
+        locale: user.locale === "en" ? "en" : "es",
       }}
     />
   );

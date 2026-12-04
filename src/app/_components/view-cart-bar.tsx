@@ -46,6 +46,8 @@ export function ViewCartBar() {
   const cartPath = `/stores/${cart.storeSlug}/cart`
   const onForm =
     pathname === "/mixes/new" ||
+    pathname === "/edit-profile" ||
+    pathname === "/start" ||
     /^\/mixes\/[^/]+\/edit$/.test(pathname)
   if (
     pathname === cartPath ||

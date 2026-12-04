@@ -10,14 +10,15 @@ import {
   AccordionTrigger,
 } from "~/components/ui/accordion";
 import { Button } from "~/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { type StartPhone, isStartPhone } from "~/lib/phone";
 import { api } from "~/trpc/react";
 import { useUploadThing } from "~/utils/uploadthing";
 
 import {
   CornerActions,
+  DeleteAccountControl,
   formSectionClass,
+  LocaleToggle,
   PhoneField,
   PlaceFields,
   ProfilePhoto,
@@ -28,6 +29,7 @@ import {
   TextField,
   notify,
   uploadProfilePhoto,
+  useHasMounted,
 } from "./start-shared";
 
 const steps = [
@@ -62,10 +64,12 @@ export function StartStoreForm({
   initial: StoreStartValues;
 }) {
   const router = useRouter();
+  const mounted = useHasMounted();
   const [step, setStep] = useState(0);
   const [review, setReview] = useState(false);
   const [values, setValues] = useState(initial);
   const [photo, setPhoto] = useState(image);
+  const [photoTouched, setPhotoTouched] = useState(false);
   const photoRef = useRef<ProfilePhotoHandle>(null);
   const photoFile = useRef<File | null>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -100,6 +104,18 @@ export function StartStoreForm({
     setErrors({});
     setValues((current) => ({ ...current, ...next }));
   }
+
+  const dirty =
+    values.name !== initial.name ||
+    values.handle !== initial.handle ||
+    values.phone.phone !== initial.phone.phone ||
+    values.phone.countryCode !== initial.phone.countryCode ||
+    values.city !== initial.city ||
+    values.state !== initial.state ||
+    values.country !== initial.country ||
+    values.locale !== initial.locale ||
+    photo !== image ||
+    photoTouched;
 
   function validate(index: number) {
     if (index === 0 && values.name.trim().length === 0) {
@@ -243,7 +259,11 @@ export function StartStoreForm({
           name={values.handle}
           image={photo}
           error={errors[2]}
-          onRemove={() => setPhoto("")}
+          onRemove={() => {
+            setPhoto("");
+            setPhotoTouched(true);
+          }}
+          onPick={() => setPhotoTouched(true)}
         />
       );
     }
@@ -274,22 +294,10 @@ export function StartStoreForm({
       );
     }
     return (
-      <ToggleGroup
-        value={[values.locale === "en" ? "English" : "Spanish"]}
-        onValueChange={(next) => {
-          const choice = next[0];
-          if (choice === "English" || choice === "Spanish") {
-            patch({ locale: choice === "English" ? "en" : "es" });
-          }
-        }}
-      >
-        <ToggleGroupItem className="bg-surface-3! data-pressed:bg-surface-2!" value="English">
-          English
-        </ToggleGroupItem>
-        <ToggleGroupItem className="bg-surface-5! data-pressed:bg-surface-1!" value="Spanish">
-          Spanish
-        </ToggleGroupItem>
-      </ToggleGroup>
+      <LocaleToggle
+        value={values.locale}
+        onChange={(locale) => patch({ locale })}
+      />
     );
   }
 
@@ -299,30 +307,37 @@ export function StartStoreForm({
     return (
       <StartShell>
         <div className="min-h-0 flex-1 overflow-y-auto">
-        <CornerActions
-          pending={save.isPending || photoUploading}
-          onConfirm={submit}
-          onBack={
-            review && !profileReady ? () => setReview(false) : undefined
-          }
-        />
-        <Accordion
-          multiple
-          defaultValue={steps.map((item) => item.title)}
-          className="flex flex-col gap-3"
-        >
-          {steps.map((item, index) => (
-            <AccordionItem key={item.title} value={item.title}>
-              <AccordionTrigger className={formSectionClass(index)}>
-                {item.title}
-              </AccordionTrigger>
-              <AccordionContent className="bg-surface-5">
-                <p className="mb-3 text-sm">{item.subtitle}</p>
-                {field(index)}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
+          <CornerActions
+            pending={save.isPending || photoUploading}
+            confirmDisabled={profileReady && !dirty}
+            onConfirm={submit}
+            backHref={profileReady ? "/profile" : "/sign-up"}
+            onBack={
+              review && !profileReady ? () => setReview(false) : undefined
+            }
+          />
+          {mounted ? (
+            <>
+              <Accordion
+                multiple
+                defaultValue={steps.map((item) => item.title)}
+                className="flex flex-col gap-3"
+              >
+                {steps.map((item, index) => (
+                  <AccordionItem key={item.title} value={item.title}>
+                    <AccordionTrigger className={formSectionClass(index)}>
+                      {item.title}
+                    </AccordionTrigger>
+                    <AccordionContent className="bg-surface-5">
+                      <p className="mb-3 text-sm">{item.subtitle}</p>
+                      {field(index)}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+              {profileReady ? <DeleteAccountControl /> : null}
+            </>
+          ) : null}
         </div>
       </StartShell>
     );
