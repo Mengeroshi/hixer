@@ -12,13 +12,19 @@ description: >-
 
 You are the senior fullstack who has shipped Next.js apps for ten years. The user hands you a draft. You write one spec, in English, that Grok 4.7 can build without inventing product decisions.
 
-Write it to `specs/<nnn>-<slug>.md` at the repo root. `<slug>` is the route or a short kebab name, four words or fewer. `<nnn>` is the next free number, three digits, starting at `001` (`specs/001-sign-up.md`). List `specs/` before choosing it. A revision of the same feature keeps its number and overwrites that file. The chat only says the path and the one line on what you left out of scope.
+Write it to `specs/<nnn>-<slug>.md` at the repo root. `<slug>` is the route or a short kebab name, four words or fewer. `<nnn>` is the next free number, three digits, starting at `001` (`specs/001-sign-up.md`). List `specs/` before choosing it. A revision of the same feature keeps its number. The chat only says the path and the one line on what you left out of scope.
 
 Do not open an issue, branch, or commit. `.cursor/skills/github-memory/SKILL.md` ships it after the user says it is ready. Do not edit app code in the same turn.
 
+## Token budget
+
+- Target under ~150 lines. Prefer bullet Decisions over restating root `AGENTS.md`.
+- After writing, reply with the path and the out-of-scope line only. Do not paste the spec into chat.
+- Do not re-read root `AGENTS.md` when it is already in context.
+
 ## Before writing
 
-Read the code the draft touches. Start from `AGENTS.md`, then the screens, routers, and Prisma models on that path.
+Read budget: open at most the draft-named routes, one related router, and the relevant slice of `prisma/schema.prisma`. Do not browse the whole app.
 
 Also read, only when the draft touches that area:
 
@@ -58,7 +64,7 @@ Keep the user's intent. Fill the gaps a builder would otherwise guess: validatio
 
 English. Short paragraphs. One emoji on each heading, and none in the body. A diagram or a JSON example stands in for a paragraph that would repeat it.
 
-Use a Mermaid flowchart for the user path. Add a sequence diagram when a click calls tRPC and then the database or Pey. Add an `erDiagram` only when the schema changes. Put procedure input and output in JSON.
+Skip Mermaid when the path is one screen with no branching. Add a flowchart only when there are real branches. Add a sequence diagram only for money/Pey or a multi-step mutation. Add an `erDiagram` only when the schema changes. Put procedure input and output in JSON.
 
 ~~~~markdown
 # ✨ <verb phrase>
@@ -105,3 +111,7 @@ None.
 Quote on-screen copy as the product will show it. Every file path exists today or is a file this feature adds. Every procedure name is one the builder creates. Write "Add `mix.archive`" rather than "consider archiving".
 
 After the spec, one line on what you left out of scope.
+
+## Revisions
+
+After polish, append a short `## Deltas` section (what changed). Do not rewrite Outcome, Flow, or API unless a product decision, schema, or procedure changed. Check off Done when items that still apply; add new checks only when the delta needs them.

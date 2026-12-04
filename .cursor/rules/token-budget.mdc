@@ -1,0 +1,12 @@
+---
+description: Keep feature work cheap on tokens
+alwaysApply: true
+---
+
+# Token budget
+
+- Prefer the open `specs/` file as source of truth; do not restate root `AGENTS.md` in chat or issues.
+- Batch UI/copy fixes in one pass. For polish, edit only the files the user names.
+- No exploratory subagents for single-file UI tweaks.
+- Attach one skill at a time (`feature-spec` or `github-memory`), not both, unless shipping.
+- Long reference docs live in skills (`REFERENCE.md`), never as nested `AGENTS.md`.
