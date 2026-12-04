@@ -21,5 +21,12 @@ export default async function MixPage({ params }: MixPageProps) {
     session?.user?.id && mix.authorId === session.user.id,
   )
 
-  return <MixDetail mix={mix} canEdit={canEdit} />
+  return (
+    <MixDetail
+      mix={mix}
+      canEdit={canEdit}
+      liked={mix.liked}
+      signedIn={Boolean(session?.user)}
+    />
+  )
 }

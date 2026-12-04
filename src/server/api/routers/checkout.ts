@@ -380,6 +380,30 @@ export const checkoutRouter = createTRPCRouter({
     })
   }),
 
+  mySales: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db.order.findMany({
+      where: { store: { ownerId: ctx.session.user.id } },
+      orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
+      select: {
+        id: true,
+        peyTransactionId: true,
+        status: true,
+        amount: true,
+        currency: true,
+        description: true,
+        numRef: true,
+        items: true,
+        paidAt: true,
+        createdAt: true,
+        user: { select: { name: true } },
+      },
+    })
+    return rows.map(({ user, ...order }) => ({
+      ...order,
+      buyerName: user.name?.trim() ? user.name.trim() : "Customer",
+    }))
+  }),
+
   getOrderByTransaction: protectedProcedure
     .input(z.object({ peyTransactionId: z.string().trim().min(1) }))
     .query(async ({ ctx, input }) => {

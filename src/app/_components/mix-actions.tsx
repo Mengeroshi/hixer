@@ -2,9 +2,11 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { Minus, Pencil, Plus, Share2, ShoppingCart, X } from "lucide-react"
+import { Heart, Minus, Pencil, Plus, Share2, ShoppingCart, X } from "lucide-react"
 
+import { notify } from "~/app/_components/start-shared"
 import { Button } from "~/components/ui/button"
+import { api } from "~/trpc/react"
 import {
   Sheet,
   SheetClose,
@@ -29,6 +31,8 @@ type MixActionsProps = {
   image: string
   available: boolean
   canEdit: boolean
+  liked: boolean
+  signedIn: boolean
   store: {
     slug: string
     name: string
@@ -43,11 +47,27 @@ export function MixActions({
   image,
   available,
   canEdit,
+  liked,
+  signedIn,
   store,
 }: MixActionsProps) {
   const [open, setOpen] = useState(false)
+  const [pressed, setPressed] = useState(liked)
   const [cartOpen, setCartOpen] = useState(false)
   const [quantity, setQuantity] = useState(1)
+  const likeMix = api.mix.like.useMutation()
+
+  async function toggleLike() {
+    try {
+      const result = await likeMix.mutateAsync({ slug })
+      setPressed(result.liked)
+    } catch (error) {
+      notify(
+        "error",
+        error instanceof Error ? error.message : "Could not like mix",
+      )
+    }
+  }
 
   async function handleShare() {
     const url = window.location.href
@@ -86,6 +106,25 @@ export function MixActions({
       <div className="absolute right-4 bottom-20 z-10 flex flex-col items-center gap-3">
         {open ? (
           <div className="flex flex-col items-center gap-3">
+            {signedIn ? (
+              <button
+                type="button"
+                aria-label="Like"
+                aria-pressed={pressed}
+                onClick={() => void toggleLike()}
+                className={pressed ? `${actionClass} bg-surface-2!` : actionClass}
+              >
+                <Heart className="size-5" />
+              </button>
+            ) : (
+              <Link
+                href={`/login?callbackUrl=${encodeURIComponent(`/mixes/${slug}`)}`}
+                aria-label="Like"
+                className={actionClass}
+              >
+                <Heart className="size-5" />
+              </Link>
+            )}
             <button
               type="button"
               aria-label="Share mix"

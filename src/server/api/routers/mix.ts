@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server"
 import { z } from "zod"
 
-import type { Prisma } from "../../../../generated/prisma"
+import { Prisma } from "../../../../generated/prisma"
 import {
   createTRPCRouter,
   protectedProcedure,
@@ -52,7 +52,13 @@ function present(
     storeId: string | null
     authorId: string | null
   },
-  store?: { slug: string; name: string; handle: string } | null,
+  store?: {
+    slug: string
+    name: string
+    handle: string
+    owner?: { image: string | null } | null
+    image?: string | null
+  } | null,
 ) {
   return {
     slug: row.slug,
@@ -69,7 +75,12 @@ function present(
     storeId: row.storeId,
     authorId: row.authorId,
     store: store
-      ? { slug: store.slug, name: store.name, handle: store.handle }
+      ? {
+          slug: store.slug,
+          name: store.name,
+          handle: store.handle,
+          image: store.image ?? store.owner?.image ?? null,
+        }
       : null,
   }
 }
@@ -137,6 +148,7 @@ export const mixRouter = createTRPCRouter({
             slug: true,
             name: true,
             handle: true,
+            owner: { select: { image: true } },
           },
         },
       },
@@ -151,7 +163,12 @@ export const mixRouter = createTRPCRouter({
       description: row.description,
       available: row.available,
       createdAt: row.createdAt,
-      store: row.store,
+      store: {
+        slug: row.store.slug,
+        name: row.store.name,
+        handle: row.store.handle,
+        image: row.store.owner?.image ?? null,
+      },
     }))
   }),
 
@@ -176,12 +193,87 @@ export const mixRouter = createTRPCRouter({
         where: { slug: input.slug },
         include: {
           store: {
-            select: { slug: true, name: true, handle: true },
+            select: {
+              slug: true,
+              name: true,
+              handle: true,
+              owner: { select: { image: true } },
+            },
           },
         },
       })
-      return row ? present(row, row.store) : null
+      if (!row) {
+        return null
+      }
+      const userId = ctx.session?.user?.id
+      const liked = userId
+        ? Boolean(
+            await ctx.db.like.findUnique({
+              where: { userId_mixId: { userId, mixId: row.id } },
+              select: { id: true },
+            }),
+          )
+        : false
+      return { ...present(row, row.store), liked }
     }),
+
+  like: protectedProcedure
+    .input(z.object({ slug: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const mix = await ctx.db.mix.findUnique({
+        where: { slug: input.slug },
+        select: { id: true },
+      })
+      if (!mix) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Mix not found" })
+      }
+
+      const where = {
+        userId_mixId: { userId: ctx.session.user.id, mixId: mix.id },
+      }
+      const existing = await ctx.db.like.findUnique({
+        where,
+        select: { id: true },
+      })
+      if (existing) {
+        await ctx.db.like.delete({ where: { id: existing.id } })
+        return { liked: false }
+      }
+
+      try {
+        await ctx.db.like.create({
+          data: { userId: ctx.session.user.id, mixId: mix.id },
+        })
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          return { liked: true }
+        }
+        throw error
+      }
+      return { liked: true }
+    }),
+
+  liked: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db.like.findMany({
+      where: { userId: ctx.session.user.id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        mix: {
+          select: {
+            slug: true,
+            name: true,
+            image: true,
+            house: true,
+            description: true,
+          },
+        },
+      },
+    })
+    return rows.map((row) => row.mix)
+  }),
 
   create: protectedProcedure
     .input(mixFields.extend({ storeSlug: z.string().trim().min(1).optional() }))

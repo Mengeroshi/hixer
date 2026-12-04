@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation"
 
 import { StoreProfile } from "~/app/_components/store-profile"
 import { auth } from "~/server/auth"
+import { db } from "~/server/db"
 import { ensureOwnedStore } from "~/server/owned-store"
 import { api } from "~/trpc/server"
 
@@ -11,7 +12,13 @@ export default async function ProfilePage() {
     redirect("/login?callbackUrl=/profile")
   }
 
-  const mine = await ensureOwnedStore(session.user)
+  const [mine, account] = await Promise.all([
+    ensureOwnedStore(session.user),
+    db.user.findUnique({
+      where: { id: session.user.id },
+      select: { username: true, isStore: true },
+    }),
+  ])
   const store = await api.store.bySlug({ slug: mine.slug })
   if (!store) {
     notFound()
@@ -23,7 +30,12 @@ export default async function ProfilePage() {
     <StoreProfile
       store={store}
       mixes={mixes}
-      user={session.user}
+      user={{
+        ...session.user,
+        username: account?.username ?? null,
+        isStore: account?.isStore ?? session.user.isStore,
+      }}
+      own
     />
   )
 }

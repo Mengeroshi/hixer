@@ -1,0 +1,14 @@
+---
+description: Profile pictures always use ProfileAvatar with Blobatar fallback
+alwaysApply: true
+---
+
+# Profile pictures
+
+Whenever a person or store face appears, use `ProfileAvatar` from `src/app/_components/profile-avatar.tsx`.
+
+- If they have an image URL, show it.
+- If they do not, show Blobatar with the same params as `/start`: `animate="always"`, `background="circle"`, and `profileBlobatarTraits`.
+- Seed with the explorer `username` or the store `handle` (via `profilePhotoName`).
+- Do not invent initials circles, house icons, or custom avatar fallbacks for identity.
+- Mix photos are not profile pictures; leave those alone.
