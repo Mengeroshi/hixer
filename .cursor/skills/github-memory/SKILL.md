@@ -12,23 +12,31 @@ description: >-
 
 # GitHub memory
 
-GitHub is the memory once an issue is published. Until then the spec stays in the chat. Do not create or update an issue, branch, commit, or pull request while the context is still incomplete.
+GitHub is the memory once an issue is published. Until then the spec file is the record. Do not create or update an issue, branch, commit, or pull request while the context is still incomplete.
 
 ## Full context
 
-The issue is publishable when the user says it is ready ("ready", "ship it", "commit", or "merge") and the body below is filled in. "Looks good" and "keep going" are not ready. Open questions must be empty or answered. A half-specified feature is not published.
+The issue is publishable when the user says it is ready ("ready", "ship it", "commit", or "merge") and the thin body below is filled in. "Looks good" and "keep going" are not ready. Open questions must be empty or answered. A half-specified feature is not published.
+
+Issue body is a pointer, not a second spec:
 
 ```markdown
 ## Outcome
-## Requirements
-- [ ]
-## Decisions
-## Open questions
+One sentence.
+
+## Spec
+`specs/00N-slug.md`
+
 ## Done when
-- [ ]
+- [ ] …copy from the spec checklist only…
+
+## Open questions
+None.
 ```
 
 Title: `feat: <verb phrase>` or `fix: <verb phrase>`.
+
+Before ship, update the spec with `## Deltas` / Done-when checks only. Do not rewrite Outcome, Flow, or API unless schema or API changed.
 
 ## While the context is open
 
@@ -36,18 +44,20 @@ Edit locally. Do not publish the issue. Do not create a branch. Do not commit or
 
 A question, a review, or a typo inside the current feature does not get its own issue. A separate bug stays in the chat until that bug has full context, then it ships on its own.
 
+Do not run the session-start scan mid-feature.
+
 ## Ship
 
 When the context is full, do these in order. The issue exists before the commit.
 
-1. Search `gh issue list --search "<words>" --state all`. Reuse a match only if it is this same feature. Otherwise `gh issue create` with the title and the body above.
+1. Search `gh issue list --search "<words>" --state all`. Reuse a match only if it is this same feature. Otherwise `gh issue create` with the title and the thin body above.
 2. From the current `main` work, `git checkout -b <n>-<slug>`. `<slug>` is the title after the prefix, kebab-case, four words or fewer. Example: issue 12 `feat: persist session on the issue` → `12-persist-session`.
 3. One commit on that branch. Subject is the issue title. Body includes `Closes #<n>`.
-4. Push, `gh pr create` with that title and `Closes #<n>`, then `gh pr merge`.
+4. Push, then `gh pr create` with that title and a short body: 1–3 Summary bullets and `Closes #<n>`. No Test plan unless the user asks. Then `gh pr merge`.
 5. Stop if the merge fails. Do not force-push or skip hooks.
 
 After merge, that issue is the record. Do not also write a changelog or a decision doc.
 
 ## Start of a session
 
-`gh issue list --state open --limit 30`, `git status`, and `git branch --show-current`. Read an open issue only to continue a feature that was already published. In-progress work has no issue yet. If `gh` cannot see the repo, stop and say so.
+Only at true session start, or when continuing a feature that already has a published issue: `gh issue list --state open --limit 30`, `git status`, and `git branch --show-current`. Read an open issue only to continue that published feature. In-progress work has no issue yet. If `gh` cannot see the repo, stop and say so.
