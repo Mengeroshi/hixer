@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Minus, Plus, ShoppingCart, Store } from "lucide-react"
 
 import type { FeedMix } from "~/app/_components/home-feed"
+import { ProfileAvatar } from "~/app/_components/profile-avatar"
 import { Button } from "~/components/ui/button"
 import {
   Sheet,
@@ -16,16 +17,6 @@ import {
   SheetTitle,
 } from "~/components/ui/sheet"
 import { addToStoreCart } from "~/lib/cart"
-
-function storeInitials(name: string) {
-  return (
-    name
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("") || "?"
-  )
-}
 
 export function FeedPost({ mix }: { mix: FeedMix }) {
   const [cartOpen, setCartOpen] = useState(false)
@@ -63,10 +54,16 @@ export function FeedPost({ mix }: { mix: FeedMix }) {
       <div className="flex items-center gap-3 px-4 py-3">
         <Link
           href={`/stores/${mix.store.slug}`}
-          className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-border bg-main text-xs font-heading shadow-shadow"
+          className="shrink-0 rounded-full shadow-shadow"
           aria-label={mix.store.name}
         >
-          {storeInitials(mix.store.name)}
+          <ProfileAvatar
+            name={mix.store.handle}
+            image={mix.store.image}
+            alt={mix.store.name}
+            className="size-10"
+            size={40}
+          />
         </Link>
         <Link href={`/stores/${mix.store.slug}`} className="min-w-0 flex-1">
           <p className="truncate text-sm font-heading">{mix.store.name}</p>

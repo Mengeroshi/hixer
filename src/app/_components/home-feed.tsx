@@ -13,6 +13,7 @@ export type FeedMix = {
     slug: string
     name: string
     handle: string
+    image: string | null
   }
 }
 

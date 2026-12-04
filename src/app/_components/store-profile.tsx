@@ -2,17 +2,20 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import {
-  Bookmark,
-  LayoutGrid,
-  LogOut,
-  Plus,
-  ReceiptText,
-  UserRound,
-} from "lucide-react"
+import { Plus, UserRound } from "lucide-react"
 
 import { AppBottomNav } from "~/app/_components/app-bottom-nav"
-import { Button } from "~/components/ui/button"
+import { ProfileAvatar } from "~/app/_components/profile-avatar"
+import { notify } from "~/app/_components/start-shared"
+import { Button, buttonVariants } from "~/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu"
+import { Empty, EmptyTitle } from "~/components/ui/empty"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { formatMoney } from "~/lib/cart"
 import { signOutAction } from "~/server/auth/actions"
 import { api } from "~/trpc/react"
@@ -34,6 +37,7 @@ type StoreInfo = {
   followers: string
   following: number
   ownerId: string | null
+  image?: string | null
 }
 
 type ProfileUser = {
@@ -41,16 +45,30 @@ type ProfileUser = {
   name?: string | null
   email?: string | null
   image?: string | null
+  username?: string | null
   isStore?: boolean
 }
 
-type ProfileTab = "mixes" | "saved" | "orders"
+type ProfileTab = "mixes" | "likes" | "history"
 
 type OrderItem = {
   slug: string
   name: string
   price: string
   quantity: number
+}
+
+type HistoryRow = {
+  id: string
+  peyTransactionId: string | null
+  status: string
+  amount: number
+  description: string
+  numRef: string | null
+  items: unknown
+  paidAt: Date | string | null
+  title: string
+  subtitle: string
 }
 
 function asOrderItems(value: unknown): OrderItem[] {
@@ -91,74 +109,289 @@ function formatPaidAt(value: Date | string | null) {
   }).format(new Date(value))
 }
 
-const tabs = [
-  { id: "mixes" as const, label: "Mixes", icon: LayoutGrid },
-  { id: "saved" as const, label: "Saved", icon: Bookmark },
-  { id: "orders" as const, label: "Orders", icon: ReceiptText },
-]
+function EmptyLine({ children }: { children: string }) {
+  return (
+    <Empty className="mt-3 border-border bg-surface-5!">
+      <EmptyTitle>{children}</EmptyTitle>
+    </Empty>
+  )
+}
+
+function MixGrid({ mixes, empty }: { mixes: MixTile[]; empty: string }) {
+  if (mixes.length === 0) {
+    return <EmptyLine>{empty}</EmptyLine>
+  }
+
+  return (
+    <ul className="mt-3 grid grid-cols-3 gap-1 overflow-hidden rounded-2xl border-2 border-border bg-surface-5 shadow-shadow">
+      {mixes.map((mix) => {
+        const tile = mix.image ? (
+          <figure className="relative aspect-square overflow-hidden">
+            <img
+              src={mix.image}
+              alt={mix.name}
+              className="size-full object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
+            />
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 bg-[#f0e2d3]/55 mix-blend-multiply"
+            />
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 bg-[#ecd3f5]/25 mix-blend-soft-light"
+            />
+            <figcaption className="sr-only">
+              {mix.name}
+              {mix.house ? ", house" : ""}
+            </figcaption>
+          </figure>
+        ) : (
+          <figure className="grid aspect-square place-items-center bg-surface-5 p-2">
+            <figcaption className="text-center text-xs font-heading">
+              {mix.name}
+            </figcaption>
+          </figure>
+        )
+
+        return (
+          <li key={mix.slug}>
+            {mix.description ? (
+              <Link href={`/mixes/${mix.slug}`} className="block">
+                {tile}
+              </Link>
+            ) : (
+              tile
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function HistoryList({ rows }: { rows: HistoryRow[] }) {
+  return (
+    <ul className="space-y-3">
+      {rows.map((order) => {
+        const items = asOrderItems(order.items)
+        const itemCount = items.reduce((total, item) => total + item.quantity, 0)
+        const preview = items
+          .slice(0, 2)
+          .map((item) => item.name)
+          .join(" · ")
+        const href = order.peyTransactionId
+          ? `/payment/${order.peyTransactionId}`
+          : null
+        const paidLabel = formatPaidAt(order.paidAt)
+        const body = (
+          <>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-heading">{order.title}</p>
+                {order.subtitle ? (
+                  <p className="mt-1 text-xs text-foreground/70">{order.subtitle}</p>
+                ) : null}
+              </div>
+              <div className="text-right">
+                <p className="font-heading">{formatMoney(order.amount)}</p>
+                <p className="mt-1 text-xs font-heading uppercase">{order.status}</p>
+              </div>
+            </div>
+            <p className="mt-3 text-sm text-foreground/80">
+              {preview || order.description || "Order"}
+              {items.length > 2 ? "…" : ""}
+            </p>
+            <p className="mt-2 text-xs text-foreground/60">
+              {itemCount > 0 ? `${itemCount} items` : null}
+              {itemCount > 0 && paidLabel ? " · " : null}
+              {paidLabel}
+              {!paidLabel && order.numRef ? `Ref ${order.numRef}` : null}
+            </p>
+          </>
+        )
+
+        return (
+          <li key={order.id}>
+            {href ? (
+              <Link
+                href={href}
+                className="block rounded-2xl border-2 border-border bg-surface-5 p-4 shadow-shadow"
+              >
+                {body}
+              </Link>
+            ) : (
+              <div className="rounded-2xl border-2 border-border bg-surface-5 p-4 shadow-shadow">
+                {body}
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+const tabTriggerClass =
+  "h-11 flex-1 rounded-xl border-2 border-border bg-surface-5 text-foreground shadow-shadow transition-all data-active:translate-x-boxShadowX data-active:translate-y-boxShadowY data-active:border-border data-active:bg-surface-2! data-active:text-foreground data-active:shadow-none"
 
 export function StoreProfile({
   store,
   mixes,
   user,
+  own = false,
 }: {
   store: StoreInfo
   mixes: MixTile[]
   user: ProfileUser | null
+  own?: boolean
 }) {
   const [tab, setTab] = useState<ProfileTab>("mixes")
   const canManage = Boolean(user?.id && store.ownerId === user.id)
-  const ordersQuery = api.checkout.myOrders.useQuery(undefined, {
-    enabled: Boolean(user) && tab === "orders",
+  const sales = user?.isStore === true
+  const likesQuery = api.mix.liked.useQuery(undefined, {
+    enabled: own && tab === "likes",
   })
+  const ordersQuery = api.checkout.myOrders.useQuery(undefined, {
+    enabled: own && tab === "history" && !sales,
+  })
+  const salesQuery = api.checkout.mySales.useQuery(undefined, {
+    enabled: own && tab === "history" && sales,
+  })
+  const historyQuery = sales ? salesQuery : ordersQuery
 
-  const initials =
-    store.name
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("") || "?"
+  const photo = store.image ?? user?.image ?? null
+  const username = user?.username?.replace(/^@/, "").trim()
+  const title =
+    own && user?.isStore !== true && username
+      ? `@${username}`
+      : store.handle
+  const avatarName =
+    own && user?.isStore !== true && username ? username : store.handle
   const stats = [
     { label: "Mixes", value: String(mixes.length) },
     { label: "Followers", value: store.followers },
     { label: "Following", value: String(store.following) },
   ]
 
+  async function shareProfile() {
+    const url = `${window.location.origin}/stores/${store.slug}`
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: store.name, url })
+      } catch {
+        // The share sheet was cancelled.
+      }
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+    } catch {
+      notify("error", "Could not share profile")
+    }
+  }
+
+  const historyRows: HistoryRow[] = sales
+    ? (salesQuery.data ?? []).map((order) => ({
+        id: order.id,
+        peyTransactionId: order.peyTransactionId,
+        status: order.status,
+        amount: order.amount,
+        description: order.description,
+        numRef: order.numRef,
+        items: order.items,
+        paidAt: order.paidAt,
+        title: order.buyerName,
+        subtitle: "",
+      }))
+    : (ordersQuery.data ?? []).map((order) => ({
+        id: order.id,
+        peyTransactionId: order.peyTransactionId,
+        status: order.status,
+        amount: order.amount,
+        description: order.description,
+        numRef: order.numRef,
+        items: order.items,
+        paidAt: order.paidAt,
+        title: order.storeName,
+        subtitle: order.storeHandle,
+      }))
+
   return (
     <div className="bg-secondary-background min-h-dvh text-foreground">
-      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-5">
+      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-3">
         <div className="flex-1 overflow-y-auto px-4 pb-28">
-          <header className="border-border bg-surface-2 -mx-4 grid grid-cols-[1fr_auto_1fr] items-center border-b-2 px-4 py-4">
-            <span />
-            <h1 className="text-base font-heading">{store.handle}</h1>
+          <header className="border-border bg-surface-4 -mx-4 grid grid-cols-[1fr_auto_1fr] items-center border-b-2 px-4 py-4">
+            <div>
+              {canManage ? (
+                <Link
+                  href="/mixes/new"
+                  aria-label="New mix"
+                  className={buttonVariants({
+                    size: "icon",
+                    variant: "neutral",
+                    className: "bg-surface-2!",
+                  })}
+                >
+                  <Plus />
+                </Link>
+              ) : null}
+            </div>
+            <h1 className="text-base font-heading">{title}</h1>
             <div className="flex justify-end">
               {user ? (
-                <form action={signOutAction}>
-                  <button
-                    type="submit"
-                    aria-label="Sign out"
-                    className="grid size-10 place-items-center rounded-full border-2 border-border bg-surface-3 shadow-shadow"
-                  >
-                    <LogOut className="size-4" />
-                  </button>
-                </form>
+                <>
+                  <form id="profile-sign-out" action={signOutAction} />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      aria-label="Menu"
+                      className={buttonVariants({
+                        size: "icon",
+                        variant: "neutral",
+                        className: "bg-surface-5!",
+                      })}
+                    >
+                      <UserRound />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="bg-surface-5!">
+                      <DropdownMenuItem
+                        className="data-highlighted:bg-surface-1! hover:bg-surface-1!"
+                        onClick={() => {
+                          const form = document.getElementById(
+                            "profile-sign-out",
+                          )
+                          if (form instanceof HTMLFormElement) {
+                            form.requestSubmit()
+                          }
+                        }}
+                      >
+                        Sign out
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
               ) : (
                 <Link
                   href="/login"
                   aria-label="Sign in"
-                  className="grid size-10 place-items-center rounded-full border-2 border-border bg-surface-3 shadow-shadow"
+                  className={buttonVariants({
+                    size: "icon",
+                    variant: "neutral",
+                    className: "bg-surface-5!",
+                  })}
                 >
-                  <UserRound className="size-4" />
+                  <UserRound />
                 </Link>
               )}
             </div>
           </header>
 
-          <section className="flex items-center gap-4">
-            <div className="grid size-20 shrink-0 place-items-center rounded-full border-2 border-border bg-main text-xl font-heading">
-              {initials}
-            </div>
-            <dl className="grid flex-1 grid-cols-3 text-center">
+          <section className="mt-4 flex items-center gap-4">
+            <ProfileAvatar
+              name={avatarName}
+              image={photo}
+              alt={store.name}
+            />
+            <dl className="grid flex-1 grid-cols-3 rounded-xl border-2 border-border bg-surface-5 py-2 text-center">
               {stats.map((stat) => (
                 <div key={stat.label}>
                   <dd className="text-sm font-heading">{stat.value}</dd>
@@ -175,217 +408,97 @@ export function StoreProfile({
 
           <div className="mt-4 flex gap-2">
             {canManage ? (
-              <Button
-                type="button"
-                variant="noShadow"
-                className="h-11 flex-1 rounded-xl bg-surface-2 text-foreground"
+              <Link
+                href="/start"
+                className={buttonVariants({
+                  variant: "noShadow",
+                  className: "h-11 flex-1 rounded-xl bg-surface-5! text-foreground",
+                })}
               >
                 Edit profile
-              </Button>
+              </Link>
             ) : null}
             <Button
               type="button"
               variant="noShadow"
-              className="h-11 flex-1 rounded-xl bg-surface-2 text-foreground"
+              className="h-11 flex-1 rounded-xl bg-surface-1! text-foreground"
+              onClick={() => void shareProfile()}
             >
               Share profile
             </Button>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {tabs.map((entry) => {
-              const Icon = entry.icon
-              const current = tab === entry.id
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  aria-current={current ? "page" : undefined}
-                  onClick={() => setTab(entry.id)}
-                  className={
-                    current
-                      ? "grid h-11 place-items-center rounded-xl border-2 border-border bg-main shadow-shadow"
-                      : "grid h-11 place-items-center rounded-xl border-2 border-border bg-surface-5 shadow-shadow"
-                  }
-                >
-                  <Icon className="size-5" />
-                  <span className="sr-only">{entry.label}</span>
-                </button>
-              )
-            })}
-          </div>
+          {own ? (
+            <Tabs
+              value={tab}
+              onValueChange={(value) => {
+                if (value === "mixes" || value === "likes" || value === "history") {
+                  setTab(value)
+                }
+              }}
+              className="mt-4"
+            >
+              <TabsList className="grid h-auto w-full grid-cols-3 gap-2 border-0 bg-transparent p-0">
+                <TabsTrigger value="mixes" className={tabTriggerClass}>
+                  Mixes
+                </TabsTrigger>
+                <TabsTrigger value="likes" className={tabTriggerClass}>
+                  Likes
+                </TabsTrigger>
+                <TabsTrigger value="history" className={tabTriggerClass}>
+                  Historial
+                </TabsTrigger>
+              </TabsList>
 
-          {tab === "mixes" ? (
-            <ul className="mt-3 grid grid-cols-3 gap-1 overflow-hidden rounded-2xl border-2 border-border bg-surface-5 shadow-shadow">
-              {mixes.map((mix) => {
-                const tile = mix.image ? (
-                  <figure className="relative aspect-square overflow-hidden">
-                    <img
-                      src={mix.image}
-                      alt={mix.name}
-                      className="size-full object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
-                    />
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-0 bg-[#f0e2d3]/55 mix-blend-multiply"
-                    />
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-0 bg-[#ecd3f5]/25 mix-blend-soft-light"
-                    />
-                    <figcaption className="sr-only">
-                      {mix.name}
-                      {mix.house ? ", house" : ""}
-                    </figcaption>
-                  </figure>
-                ) : (
-                  <figure className="grid aspect-square place-items-center bg-surface-5 p-2">
-                    <figcaption className="text-center text-xs font-heading">
-                      {mix.name}
-                    </figcaption>
-                  </figure>
-                )
+              <TabsContent value="mixes">
+                <MixGrid mixes={mixes} empty="No mixes yet" />
+              </TabsContent>
 
-                return (
-                  <li key={mix.slug}>
-                    {mix.description ? (
-                      <Link href={`/mixes/${mix.slug}`} className="block">
-                        {tile}
-                      </Link>
-                    ) : (
-                      tile
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          ) : null}
+              <TabsContent value="likes">
+                {likesQuery.isError ? (
+                  <div className="mt-3 rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
+                    <p className="font-heading">Could not load likes</p>
+                    <p className="mt-2 text-sm">{likesQuery.error.message}</p>
+                  </div>
+                ) : null}
+                {likesQuery.data ? (
+                  <MixGrid mixes={likesQuery.data} empty="No likes yet" />
+                ) : null}
+              </TabsContent>
 
-          {tab === "saved" ? (
-            <div className="mt-3 rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
-              <p className="font-heading">No saved mixes yet</p>
-            </div>
-          ) : null}
-
-          {tab === "orders" ? (
-            <div className="mt-3 space-y-3">
-              {!user ? (
-                <div className="rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
-                  <p className="font-heading">Sign in to see your orders</p>
-                  <Link
-                    href="/login"
-                    className="mt-4 inline-flex h-11 items-center rounded-xl border-2 border-border bg-main px-4 text-sm font-heading shadow-shadow"
-                  >
-                    Sign in
-                  </Link>
-                </div>
-              ) : null}
-
-              {user && ordersQuery.isLoading ? (
-                <div className="rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
-                  <p className="font-heading">Loading orders…</p>
-                </div>
-              ) : null}
-
-              {user && ordersQuery.isError ? (
-                <div className="rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
-                  <p className="font-heading">Could not load orders</p>
-                  <p className="mt-2 text-sm text-red-700">
-                    {ordersQuery.error.message}
+              <TabsContent value="history">
+                <h2 className="mt-3 font-heading">
+                  {sales ? "Ventas realizadas" : "Compras realizadas"}
+                </h2>
+                {historyQuery.isLoading ? (
+                  <p className="mt-3 text-center font-heading">
+                    {sales ? "Loading sales…" : "Loading orders…"}
                   </p>
-                </div>
-              ) : null}
-
-              {user && ordersQuery.data?.length === 0 ? (
-                <div className="rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
-                  <p className="font-heading">No orders yet</p>
-                </div>
-              ) : null}
-
-              {user && ordersQuery.data && ordersQuery.data.length > 0 ? (
-                <ul className="space-y-3">
-                  {ordersQuery.data.map((order) => {
-                    const items = asOrderItems(order.items)
-                    const itemCount = items.reduce(
-                      (total, item) => total + item.quantity,
-                      0,
-                    )
-                    const preview = items
-                      .slice(0, 2)
-                      .map((item) => item.name)
-                      .join(" · ")
-                    const href = order.peyTransactionId
-                      ? `/payment/${order.peyTransactionId}`
-                      : null
-                    const paidLabel = formatPaidAt(order.paidAt)
-                    const body = (
-                      <>
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="truncate font-heading">
-                              {order.storeName}
-                            </p>
-                            <p className="mt-1 text-xs text-foreground/70">
-                              {order.storeHandle}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-heading">
-                              {formatMoney(order.amount)}
-                            </p>
-                            <p className="mt-1 text-xs font-heading uppercase">
-                              {order.status}
-                            </p>
-                          </div>
-                        </div>
-                        <p className="mt-3 text-sm text-foreground/80">
-                          {preview || order.description || "Order"}
-                          {items.length > 2 ? "…" : ""}
-                        </p>
-                        <p className="mt-2 text-xs text-foreground/60">
-                          {itemCount > 0 ? `${itemCount} items` : null}
-                          {itemCount > 0 && paidLabel ? " · " : null}
-                          {paidLabel}
-                          {!paidLabel && order.numRef
-                            ? `Ref ${order.numRef}`
-                            : null}
-                        </p>
-                      </>
-                    )
-
-                    return (
-                      <li key={order.id}>
-                        {href ? (
-                          <Link
-                            href={href}
-                            className="block rounded-2xl border-2 border-border bg-surface-5 p-4 shadow-shadow"
-                          >
-                            {body}
-                          </Link>
-                        ) : (
-                          <div className="rounded-2xl border-2 border-border bg-surface-5 p-4 shadow-shadow">
-                            {body}
-                          </div>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
+                ) : null}
+                {historyQuery.isError ? (
+                  <div className="mt-3 rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
+                    <p className="font-heading">
+                      {sales ? "Could not load sales" : "Could not load orders"}
+                    </p>
+                    <p className="mt-2 text-sm">{historyQuery.error.message}</p>
+                  </div>
+                ) : null}
+                {historyQuery.data?.length === 0 ? (
+                  <EmptyLine>{sales ? "No sales yet" : "No orders yet"}</EmptyLine>
+                ) : null}
+                {historyQuery.data && historyQuery.data.length > 0 ? (
+                  <div className="mt-3">
+                    <HistoryList rows={historyRows} />
+                  </div>
+                ) : null}
+              </TabsContent>
+            </Tabs>
+          ) : (
+            <MixGrid mixes={mixes} empty="No mixes yet" />
+          )}
         </div>
 
-        <div className="relative z-30 mx-4 mb-4 flex flex-col items-end gap-3">
-          {canManage ? (
-            <Link
-              href="/mixes/new"
-              aria-label="New"
-              className="grid size-12 place-items-center rounded-full border-2 border-border bg-surface-3 shadow-shadow"
-            >
-              <Plus className="size-5" />
-            </Link>
-          ) : null}
+        <div className="relative z-30 mx-4 mb-4">
           <AppBottomNav />
         </div>
       </div>

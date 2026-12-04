@@ -4,5 +4,6 @@ export function profilePhotoName(name: string) {
 }
 
 export function blobatarSource(name: string) {
-  return `https://blobatar.dev/avatar/${encodeURIComponent(profilePhotoName(name))}?size=512`;
+  const seed = encodeURIComponent(profilePhotoName(name));
+  return `https://blobatar.dev/avatar/${seed}?size=512&background=circle`;
 }

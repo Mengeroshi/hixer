@@ -71,11 +71,25 @@ model Mix {
     store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
     authorId    String?
     author      User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+    likes       Like[]
     createdAt   DateTime @default(now())
     updatedAt   DateTime @updatedAt
 
     @@index([storeId])
     @@index([authorId])
+}
+
+model Like {
+    id        String   @id @default(cuid())
+    userId    String
+    mixId     String
+    createdAt DateTime @default(now())
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    mix       Mix      @relation(fields: [mixId], references: [id], onDelete: Cascade)
+
+    @@unique([userId, mixId])
+    @@index([userId])
+    @@index([mixId])
 }
 
 // Necessary for Next auth
@@ -128,6 +142,7 @@ model User {
     posts         Post[]
     store         Store?
     authoredMixes Mix[]
+    likes         Like[]
     orders        Order[]
 
     @@unique([countryCode, phone])

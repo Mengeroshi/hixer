@@ -1,7 +1,8 @@
 import Link from "next/link"
-import { ArrowLeft, Store } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 
 import { MixActions } from "~/app/_components/mix-actions"
+import { ProfileAvatar } from "~/app/_components/profile-avatar"
 
 export type MixDetailData = {
   slug: string
@@ -18,15 +19,20 @@ export type MixDetailData = {
     slug: string
     name: string
     handle: string
+    image?: string | null
   } | null
 }
 
 export function MixDetail({
   mix,
   canEdit = false,
+  liked = false,
+  signedIn = false,
 }: {
   mix: MixDetailData
   canEdit?: boolean
+  liked?: boolean
+  signedIn?: boolean
 }) {
   return (
     <div className="bg-secondary-background min-h-dvh text-foreground">
@@ -90,9 +96,13 @@ export function MixDetail({
               href={`/stores/${mix.store.slug}`}
               className="mt-3 flex items-center gap-2 rounded-xl border-2 border-border bg-surface-5 px-3 py-2 shadow-shadow"
             >
-              <span className="grid size-9 place-items-center rounded-full border-2 border-border bg-main">
-                <Store className="size-4" />
-              </span>
+              <ProfileAvatar
+                name={mix.store.handle}
+                image={mix.store.image}
+                alt={mix.store.name}
+                className="size-9"
+                size={36}
+              />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-heading">
                   {mix.store.name}
@@ -155,6 +165,7 @@ export function MixDetail({
 
         {mix.store ? (
           <MixActions
+            key={mix.slug}
             slug={mix.slug}
             name={mix.name}
             price={mix.price}
@@ -162,6 +173,8 @@ export function MixDetail({
             available={mix.available}
             canEdit={canEdit}
             store={mix.store}
+            liked={liked}
+            signedIn={signedIn}
           />
         ) : null}
       </div>

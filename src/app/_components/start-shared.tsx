@@ -1,8 +1,6 @@
 "use client";
 
-import { Blobatar } from "@blobatar/react";
 import { blobatarUri } from "blobatar/uri";
-import "blobatar/motion.css";
 import { ArrowLeft, Check, ImagePlus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -21,6 +19,10 @@ import {
 import { Progress } from "~/components/ui/progress";
 import { Slider } from "~/components/ui/slider";
 import { toast } from "~/components/ui/toast";
+import {
+  ProfileBlobatar,
+  profileBlobatarTraits,
+} from "~/app/_components/profile-avatar";
 import { type StartPhone } from "~/lib/phone";
 import { profilePhotoName } from "~/lib/profile-photo";
 
@@ -331,6 +333,7 @@ export function ProfilePhoto({
           const src = blobatarUri(profilePhotoName(name), {
             size: 512,
             background: "circle",
+            traits: profileBlobatarTraits,
           });
           const blob = await cropToBlob(src, {
             x: 0,
@@ -376,13 +379,7 @@ export function ProfilePhoto({
       <div className="flex flex-col gap-4">
         {showingBlobatar ? (
           <div className="grid place-items-center py-2">
-            <Blobatar
-              name={profilePhotoName(name)}
-              size={240}
-              animate="always"
-              background="circle"
-              traits={{ shape: [0.11, 0.35, 0.54, 0.65, 0.745, 0.825, 0.888, 0.933, 0.965, 0.99] }}  
-            />
+            <ProfileBlobatar name={name} size={240} />
           </div>
         ) : (
           <>
