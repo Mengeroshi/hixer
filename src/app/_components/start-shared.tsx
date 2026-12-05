@@ -518,7 +518,7 @@ export function ProfilePhoto({
               value={[zoom]}
               aria-label="Zoom"
               onValueChange={(next) => {
-                const value = Array.isArray(next) ? next[0] : next;
+                const value = typeof next === "number" ? next : next[0];
                 if (typeof value === "number") {
                   setZoom(value);
                   onPick?.();
@@ -704,15 +704,15 @@ export function PlaceFields({
       };
       const address = body.address ?? {};
       const city =
-        address.city ||
-        address.town ||
-        address.village ||
-        address.municipality ||
-        address.county ||
-        address.city_district ||
+        address.city ??
+        address.town ??
+        address.village ??
+        address.municipality ??
+        address.county ??
+        address.city_district ??
         "";
-      const state = address.state || "";
-      const country = address.country || "";
+      const state = address.state ?? "";
+      const country = address.country ?? "";
       if (!city && !state && !country) {
         showLocationError("No se pudo leer la ubicación.");
         return;

@@ -61,7 +61,7 @@ export default async function StartPage() {
           handle: user.store?.handle ?? "",
           phone: {
             phone: user.store?.phone ?? "",
-            countryCode: user.store?.countryCode || "+52",
+            countryCode: user.store?.countryCode ?? "+52",
           },
           city: user.store?.city ?? "",
           state: user.store?.state ?? "",
