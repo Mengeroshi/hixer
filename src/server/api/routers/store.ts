@@ -62,7 +62,9 @@ export const storeRouter = createTRPCRouter({
 
   listShops: publicProcedure.query(async ({ ctx }) => {
     const rows = await ctx.db.store.findMany({
-      where: { owner: { isStore: true } },
+      where: {
+        OR: [{ owner: { isStore: true } }, { ownerId: null }],
+      },
       orderBy: { name: "asc" },
     });
     return rows.map(presentStore);

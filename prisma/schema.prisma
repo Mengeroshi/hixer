@@ -60,6 +60,10 @@ model Mix {
     kind        String
     price       String
     image       String   @default("")
+    media       Json     @default("[]")
+    variants    Json     @default("[]")
+    extras      Json     @default("[]")
+    exclusive   String?
     description String   @default("")
     ingredients Json
     preparation Json

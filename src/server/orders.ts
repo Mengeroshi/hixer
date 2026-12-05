@@ -5,6 +5,8 @@ export type OrderCartItem = {
   name: string
   price: string
   quantity: number
+  variant?: string
+  extras?: string[]
 }
 
 export type PeyTransactionSnapshot = {

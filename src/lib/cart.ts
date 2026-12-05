@@ -8,6 +8,8 @@ export type CartItem = {
   price: string
   image: string
   quantity: number
+  variant?: string
+  extras?: string[]
 }
 
 export type StoreCart = {
@@ -77,6 +79,34 @@ function firstNonEmptyStoreSlug(carts: CartsState): string | null {
   return null
 }
 
+function sortedExtras(extras: string[] | undefined) {
+  return [...(extras ?? [])].sort()
+}
+
+export function sameCartLine(
+  a: Pick<CartItem, "slug" | "variant" | "extras">,
+  b: Pick<CartItem, "slug" | "variant" | "extras">,
+) {
+  if (a.slug !== b.slug) {
+    return false
+  }
+  const aHas = Boolean(a.variant) || (a.extras?.length ?? 0) > 0
+  const bHas = Boolean(b.variant) || (b.extras?.length ?? 0) > 0
+  if (!aHas && !bHas) {
+    return true
+  }
+  if ((a.variant ?? "") !== (b.variant ?? "")) {
+    return false
+  }
+  return sortedExtras(a.extras).join("\0") === sortedExtras(b.extras).join("\0")
+}
+
+export function cartLineKey(
+  item: Pick<CartItem, "slug" | "variant" | "extras">,
+) {
+  return `${item.slug}\0${item.variant ?? ""}\0${sortedExtras(item.extras).join("\0")}`
+}
+
 export function getStoreCart(storeSlug: string): StoreCart | null {
   return readCarts()[storeSlug] ?? null
 }
@@ -121,11 +151,15 @@ export function addToStoreCart(
     items: [],
   }
 
-  const match = existing.items.find((entry) => entry.slug === item.slug)
+  const match = existing.items.find((entry) => sameCartLine(entry, item))
   if (match) {
     match.quantity += quantity
   } else {
-    existing.items.push({ ...item, quantity })
+    existing.items.push({
+      ...item,
+      extras: item.extras?.length ? [...item.extras] : undefined,
+      quantity,
+    })
   }
 
   carts[store.slug] = existing
@@ -147,7 +181,7 @@ export function clearStoreCart(storeSlug: string) {
 
 export function setStoreCartItemQuantity(
   storeSlug: string,
-  mixSlug: string,
+  line: Pick<CartItem, "slug" | "variant" | "extras">,
   quantity: number,
 ) {
   const carts = readCarts()
@@ -157,9 +191,9 @@ export function setStoreCartItemQuantity(
   }
 
   if (quantity <= 0) {
-    cart.items = cart.items.filter((item) => item.slug !== mixSlug)
+    cart.items = cart.items.filter((item) => !sameCartLine(item, line))
   } else {
-    const item = cart.items.find((entry) => entry.slug === mixSlug)
+    const item = cart.items.find((entry) => sameCartLine(entry, line))
     if (item) {
       item.quantity = quantity
     }
