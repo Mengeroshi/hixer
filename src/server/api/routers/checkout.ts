@@ -1,6 +1,13 @@
 import { TRPCError } from "@trpc/server"
 import { z } from "zod"
 
+import { parsePrice } from "~/lib/cart"
+import {
+  asExtras,
+  asVariants,
+  lineTotalFromSelection,
+  toCents,
+} from "~/lib/mix-pricing"
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc"
 import {
   createPendingOrder,
@@ -15,6 +22,7 @@ import {
   getPaymentLink,
   getTransaction,
 } from "~/server/pey"
+import type { PrismaClient } from "../../../../generated/prisma"
 
 function absoluteCartUrl(origin: string, storeSlug: string, query?: string) {
   let base: URL
@@ -100,7 +108,52 @@ const cartItemSchema = z.object({
   name: z.string().trim().min(1),
   price: z.string().trim().min(1),
   quantity: z.number().int().positive().max(99),
+  variant: z.string().trim().min(1).optional(),
+  extras: z.array(z.string().trim().min(1)).optional(),
 })
+
+async function assertCartLineTotals(
+  db: PrismaClient,
+  items: z.infer<typeof cartItemSchema>[],
+) {
+  for (const item of items) {
+    const mix = await db.mix.findUnique({
+      where: { slug: item.slug },
+      select: {
+        price: true,
+        variants: true,
+        extras: true,
+      },
+    })
+    if (!mix) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "El total no coincide.",
+      })
+    }
+
+    const expected = lineTotalFromSelection(
+      asVariants(mix.variants),
+      asExtras(mix.extras),
+      item.variant,
+      item.extras,
+      mix.price,
+    )
+    if (!expected.ok) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: expected.message,
+      })
+    }
+
+    if (toCents(expected.amount) !== toCents(parsePrice(item.price))) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "El total no coincide.",
+      })
+    }
+  }
+}
 
 /** Convert cart total to Pey MXN (÷100, 2 decimals) at charge time. */
 function toPeyAmount(amount: number) {
@@ -125,6 +178,7 @@ export const checkoutRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertCartLineTotals(ctx.db, input.items)
       const store = await requirePayoutStore(ctx.db, input.storeSlug)
       const amount = toPeyAmount(input.amount)
       const numRef = buildNumRef()
@@ -184,6 +238,7 @@ export const checkoutRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertCartLineTotals(ctx.db, input.items)
       const store = await requirePayoutStore(ctx.db, input.storeSlug)
       const amount = toPeyAmount(input.amount)
       const numRef = buildNumRef()
@@ -241,6 +296,7 @@ export const checkoutRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertCartLineTotals(ctx.db, input.items)
       const store = await requirePayoutStore(ctx.db, input.storeSlug)
       const amount = toPeyAmount(input.amount)
       const numRef = buildNumRef()

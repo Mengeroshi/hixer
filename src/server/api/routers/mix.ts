@@ -1,7 +1,21 @@
 import { TRPCError } from "@trpc/server"
 import { z } from "zod"
 
-import { Prisma } from "../../../../generated/prisma"
+import { Prisma, type PrismaClient } from "../../../../generated/prisma"
+import {
+  asExclusive,
+  asExtras,
+  asMedia,
+  asVariants,
+  exclusiveSchema,
+  extraSchema,
+  firstImageUrl,
+  mediaItemSchema,
+  normalizeExtraPriceInput,
+  normalizePriceInput,
+  priceDisplayFromVariants,
+  variantSchema,
+} from "~/lib/mix-pricing"
 import {
   createTRPCRouter,
   protectedProcedure,
@@ -13,9 +27,11 @@ const stringList = z.array(z.string())
 
 const mixFields = z.object({
   name: z.string().trim().min(1),
-  price: z.string().trim().min(1),
   description: z.string().trim().min(1),
-  image: z.string().trim().url().or(z.literal("")).optional(),
+  media: z.array(mediaItemSchema),
+  variants: z.array(variantSchema),
+  extras: z.array(extraSchema),
+  exclusive: exclusiveSchema,
   ingredients: z.array(z.string().trim().min(1)).min(1),
   preparation: z.array(z.string().trim().min(1)),
   tags: z.array(z.string().trim().min(1)),
@@ -36,6 +52,73 @@ function slugify(name: string) {
   return base || "mix"
 }
 
+function normalizeMixPayload(input: z.infer<typeof mixFields>) {
+  const images = input.media.filter((item) => item.type === "image")
+  const videos = input.media.filter((item) => item.type === "video")
+  if (images.length > 4) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Puedes agregar 4 fotos.",
+    })
+  }
+  if (videos.length > 1) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Puedes agregar 1 video.",
+    })
+  }
+
+  const variants = input.variants.map((variant) => {
+    const price = normalizePriceInput(variant.price)
+    if (!price) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Escribe un precio mayor a cero.",
+      })
+    }
+    return { name: variant.name.trim(), price }
+  })
+
+  if (variants.length === 0 || variants.some((variant) => !variant.name)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Agrega una variante con nombre y precio.",
+    })
+  }
+
+  const extras = input.extras.map((extra) => ({
+    name: extra.name.trim(),
+    price: normalizeExtraPriceInput(extra.price),
+  }))
+
+  if (extras.some((extra) => !extra.name)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Agrega una variante con nombre y precio.",
+    })
+  }
+
+  const media = input.media.map((item) => ({
+    type: item.type,
+    url: item.url.trim(),
+  }))
+
+  return {
+    name: input.name,
+    description: input.description,
+    media,
+    variants,
+    extras,
+    exclusive: input.exclusive,
+    ingredients: input.ingredients,
+    preparation: input.preparation,
+    tags: input.tags,
+    available: input.available,
+    price: priceDisplayFromVariants(variants),
+    image: firstImageUrl(media),
+  }
+}
+
 function present(
   row: {
     slug: string
@@ -43,6 +126,10 @@ function present(
     kind: string
     price: string
     image: string
+    media: Prisma.JsonValue
+    variants: Prisma.JsonValue
+    extras: Prisma.JsonValue
+    exclusive: string | null
     description: string
     ingredients: Prisma.JsonValue
     preparation: Prisma.JsonValue
@@ -59,13 +146,20 @@ function present(
     owner?: { image: string | null } | null
     image?: string | null
   } | null,
+  likeCount = 0,
 ) {
+  const variants = asVariants(row.variants)
+  const media = asMedia(row.media)
   return {
     slug: row.slug,
     name: row.name,
     kind: row.kind,
-    price: row.price,
-    image: row.image,
+    price: priceDisplayFromVariants(variants, row.price),
+    image: row.image || firstImageUrl(media),
+    media,
+    variants,
+    extras: asExtras(row.extras),
+    exclusive: asExclusive(row.exclusive),
     description: row.description,
     ingredients: asStringList(row.ingredients),
     preparation: asStringList(row.preparation),
@@ -74,6 +168,7 @@ function present(
     house: row.house,
     storeId: row.storeId,
     authorId: row.authorId,
+    likeCount,
     store: store
       ? {
           slug: store.slug,
@@ -86,30 +181,88 @@ function present(
 }
 
 async function resolveCreateStore(
-  user: { id: string; name?: string | null; email?: string | null; isStore: boolean },
-  storeSlug: string | undefined,
-  findShop: (slug: string) => Promise<{ id: string; isShop: boolean } | null>,
+  user: {
+    id: string
+    name?: string | null
+    email?: string | null
+    isStore: boolean
+  },
+  input: { storeSlug?: string; storeName?: string },
+  db: PrismaClient,
 ) {
   if (user.isStore) {
     return ensureOwnedStore(user)
   }
 
-  if (!storeSlug) {
+  if (input.storeSlug) {
+    const row = await db.store.findUnique({
+      where: { slug: input.storeSlug },
+      select: { id: true, owner: { select: { isStore: true } } },
+    })
+    if (!row) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Store not found",
+      })
+    }
+    const isShop = Boolean(row.owner?.isStore) || row.owner == null
+    if (!isShop) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Store not found",
+      })
+    }
+    return { id: row.id }
+  }
+
+  const storeName = input.storeName?.trim()
+  if (!storeName) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Pick a store for this mix",
     })
   }
 
-  const store = await findShop(storeSlug)
-  if (!store?.isShop) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: "Store not found",
-    })
+  const existing = await db.store.findFirst({
+    where: { name: { equals: storeName, mode: "insensitive" } },
+    select: { id: true },
+  })
+  if (existing) {
+    return existing
   }
 
-  return store
+  const base = slugify(storeName)
+  let slug = base
+  let suffix = 2
+  while (
+    await db.store.findUnique({
+      where: { slug },
+      select: { id: true },
+    })
+  ) {
+    slug = `${base}-${suffix}`
+    suffix += 1
+  }
+
+  let handle = `@${slug.replace(/-/g, ".")}`
+  if (
+    await db.store.findUnique({
+      where: { handle },
+      select: { id: true },
+    })
+  ) {
+    handle = `@${slug}-${Date.now().toString(36)}`
+  }
+
+  return db.store.create({
+    data: {
+      slug,
+      name: storeName,
+      handle,
+      bio: "",
+    },
+    select: { id: true },
+  })
 }
 
 export const mixRouter = createTRPCRouter({
@@ -200,6 +353,7 @@ export const mixRouter = createTRPCRouter({
               owner: { select: { image: true } },
             },
           },
+          _count: { select: { likes: true } },
         },
       })
       if (!row) {
@@ -214,7 +368,10 @@ export const mixRouter = createTRPCRouter({
             }),
           )
         : false
-      return { ...present(row, row.store), liked }
+      return {
+        ...present(row, row.store, row._count.likes),
+        liked,
+      }
     }),
 
   like: protectedProcedure
@@ -222,7 +379,7 @@ export const mixRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const mix = await ctx.db.mix.findUnique({
         where: { slug: input.slug },
-        select: { id: true },
+        select: { id: true, _count: { select: { likes: true } } },
       })
       if (!mix) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Mix not found" })
@@ -237,7 +394,7 @@ export const mixRouter = createTRPCRouter({
       })
       if (existing) {
         await ctx.db.like.delete({ where: { id: existing.id } })
-        return { liked: false }
+        return { liked: false, likeCount: Math.max(0, mix._count.likes - 1) }
       }
 
       try {
@@ -249,11 +406,11 @@ export const mixRouter = createTRPCRouter({
           error instanceof Prisma.PrismaClientKnownRequestError &&
           error.code === "P2002"
         ) {
-          return { liked: true }
+          return { liked: true, likeCount: mix._count.likes }
         }
         throw error
       }
-      return { liked: true }
+      return { liked: true, likeCount: mix._count.likes + 1 }
     }),
 
   liked: protectedProcedure.query(async ({ ctx }) => {
@@ -276,24 +433,18 @@ export const mixRouter = createTRPCRouter({
   }),
 
   create: protectedProcedure
-    .input(mixFields.extend({ storeSlug: z.string().trim().min(1).optional() }))
+    .input(
+      mixFields.extend({
+        storeSlug: z.string().trim().min(1).optional(),
+        storeName: z.string().trim().min(1).optional(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
+      const payload = normalizeMixPayload(input)
       const store = await resolveCreateStore(
         ctx.session.user,
-        input.storeSlug,
-        async (slug) => {
-          const row = await ctx.db.store.findUnique({
-            where: { slug },
-            select: {
-              id: true,
-              owner: { select: { isStore: true } },
-            },
-          })
-          if (!row) {
-            return null
-          }
-          return { id: row.id, isShop: Boolean(row.owner?.isStore) }
-        },
+        { storeSlug: input.storeSlug, storeName: input.storeName },
+        ctx.db,
       )
 
       const existing = await ctx.db.mix.findMany({ select: { slug: true } })
@@ -317,30 +468,38 @@ export const mixRouter = createTRPCRouter({
       const row = await ctx.db.mix.create({
         data: {
           slug,
-          name: input.name,
+          name: payload.name,
           kind: "Mix",
-          price: input.price,
-          image: input.image ?? "",
-          description: input.description,
-          ingredients: input.ingredients,
-          preparation: input.preparation,
-          tags: input.tags,
-          available: input.available,
+          price: payload.price,
+          image: payload.image,
+          media: payload.media,
+          variants: payload.variants,
+          extras: payload.extras,
+          exclusive: payload.exclusive,
+          description: payload.description,
+          ingredients: payload.ingredients,
+          preparation: payload.preparation,
+          tags: payload.tags,
+          available: payload.available,
           position,
           storeId: store.id,
           authorId: ctx.session.user.id,
         },
       })
 
-      return present(row)
+      return present(row, null, 0)
     }),
 
   update: protectedProcedure
     .input(mixFields.extend({ slug: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
+      const payload = normalizeMixPayload(input)
       const existing = await ctx.db.mix.findUnique({
         where: { slug: input.slug },
-        include: { store: { select: { ownerId: true } } },
+        include: {
+          store: { select: { ownerId: true } },
+          _count: { select: { likes: true } },
+        },
       })
       if (!existing) {
         throw new TRPCError({ code: "NOT_FOUND" })
@@ -355,17 +514,21 @@ export const mixRouter = createTRPCRouter({
       const row = await ctx.db.mix.update({
         where: { slug: input.slug },
         data: {
-          name: input.name,
-          price: input.price,
-          image: input.image ?? existing.image,
-          description: input.description,
-          ingredients: input.ingredients,
-          preparation: input.preparation,
-          tags: input.tags,
-          available: input.available,
+          name: payload.name,
+          price: payload.price,
+          image: payload.image,
+          media: payload.media,
+          variants: payload.variants,
+          extras: payload.extras,
+          exclusive: payload.exclusive,
+          description: payload.description,
+          ingredients: payload.ingredients,
+          preparation: payload.preparation,
+          tags: payload.tags,
+          available: payload.available,
         },
       })
 
-      return present(row)
+      return present(row, null, existing._count.likes)
     }),
 })

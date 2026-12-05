@@ -19,6 +19,7 @@ import {
 import {
   formatMoney,
   getStoreCart,
+  cartLineKey,
   listStoreCarts,
   parsePrice,
   setStoreCartItemQuantity,
@@ -171,6 +172,8 @@ export function StoreCart({
             name: item.name,
             price: item.price,
             quantity: item.quantity,
+            variant: item.variant,
+            extras: item.extras,
           })),
         })
       }
@@ -205,6 +208,8 @@ export function StoreCart({
             name: item.name,
             price: item.price,
             quantity: item.quantity,
+            variant: item.variant,
+            extras: item.extras,
           })),
         })
       }
@@ -229,6 +234,8 @@ export function StoreCart({
     name: item.name,
     price: item.price,
     quantity: item.quantity,
+    variant: item.variant,
+    extras: item.extras,
   }))
   const orderItemsRef = useRef(orderItems)
   orderItemsRef.current = orderItems
@@ -450,7 +457,7 @@ export function StoreCart({
             <ul className="mt-6 space-y-3">
               {items.map((item) => (
                 <li
-                  key={item.slug}
+                  key={cartLineKey(item)}
                   className="flex gap-3 rounded-2xl border-2 border-border bg-surface-5 p-3 shadow-shadow"
                 >
                   <Link
@@ -477,6 +484,13 @@ export function StoreCart({
                     >
                       {item.name}
                     </Link>
+                    {item.variant || (item.extras?.length ?? 0) > 0 ? (
+                      <p className="mt-0.5 truncate text-xs text-foreground/70">
+                        {[item.variant, ...(item.extras ?? [])]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-sm font-heading">{item.price}</p>
 
                     <div className="mt-3 inline-flex items-center gap-1 rounded-full border-2 border-border bg-background px-1 py-1 shadow-shadow">
@@ -490,7 +504,7 @@ export function StoreCart({
                         onClick={() =>
                           setStoreCartItemQuantity(
                             storeSlug,
-                            item.slug,
+                            item,
                             item.quantity - 1,
                           )
                         }
@@ -511,7 +525,7 @@ export function StoreCart({
                         onClick={() =>
                           setStoreCartItemQuantity(
                             storeSlug,
-                            item.slug,
+                            item,
                             item.quantity + 1,
                           )
                         }

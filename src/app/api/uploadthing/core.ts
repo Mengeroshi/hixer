@@ -11,6 +11,10 @@ export const ourFileRouter = {
       maxFileSize: "4MB",
       maxFileCount: 1,
     },
+    video: {
+      maxFileSize: "16MB",
+      maxFileCount: 1,
+    },
   })
     .middleware(async () => {
       const session = await auth()

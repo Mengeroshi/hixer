@@ -32,7 +32,10 @@ type MixActionsProps = {
   available: boolean
   canEdit: boolean
   liked: boolean
+  likeCount: number
   signedIn: boolean
+  variant?: string
+  extras?: string[]
   store: {
     slug: string
     name: string
@@ -48,11 +51,15 @@ export function MixActions({
   available,
   canEdit,
   liked,
+  likeCount,
   signedIn,
+  variant,
+  extras,
   store,
 }: MixActionsProps) {
   const [open, setOpen] = useState(false)
   const [pressed, setPressed] = useState(liked)
+  const [count, setCount] = useState(likeCount)
   const [cartOpen, setCartOpen] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const likeMix = api.mix.like.useMutation()
@@ -61,6 +68,7 @@ export function MixActions({
     try {
       const result = await likeMix.mutateAsync({ slug })
       setPressed(result.liked)
+      setCount(result.likeCount)
     } catch (error) {
       notify(
         "error",
@@ -97,7 +105,18 @@ export function MixActions({
       setCartOpen(false)
       return
     }
-    addToStoreCart(store, { slug, name, price, image }, quantity)
+    addToStoreCart(
+      store,
+      {
+        slug,
+        name,
+        price,
+        image,
+        variant,
+        extras,
+      },
+      quantity,
+    )
     setCartOpen(false)
   }
 
@@ -107,23 +126,29 @@ export function MixActions({
         {open ? (
           <div className="flex flex-col items-center gap-3">
             {signedIn ? (
-              <button
-                type="button"
-                aria-label="Like"
-                aria-pressed={pressed}
-                onClick={() => void toggleLike()}
-                className={pressed ? `${actionClass} bg-surface-2!` : actionClass}
-              >
-                <Heart className="size-5" />
-              </button>
+              <div className="flex flex-col items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Like"
+                  aria-pressed={pressed}
+                  onClick={() => void toggleLike()}
+                  className={pressed ? `${actionClass} bg-surface-2!` : actionClass}
+                >
+                  <Heart className="size-5" />
+                </button>
+                <span className="text-xs font-heading">{count}</span>
+              </div>
             ) : (
-              <Link
-                href={`/login?callbackUrl=${encodeURIComponent(`/mixes/${slug}`)}`}
-                aria-label="Like"
-                className={actionClass}
-              >
-                <Heart className="size-5" />
-              </Link>
+              <div className="flex flex-col items-center gap-1">
+                <Link
+                  href={`/login?callbackUrl=${encodeURIComponent(`/mixes/${slug}`)}`}
+                  aria-label="Like"
+                  className={actionClass}
+                >
+                  <Heart className="size-5" />
+                </Link>
+                <span className="text-xs font-heading">{count}</span>
+              </div>
             )}
             <button
               type="button"
@@ -176,6 +201,9 @@ export function MixActions({
             <SheetTitle>Add to cart</SheetTitle>
             <SheetDescription>
               How many {name} do you want from {store.name}?
+              {variant || (extras?.length ?? 0) > 0
+                ? ` ${[variant, ...(extras ?? [])].filter(Boolean).join(" · ")}`
+                : ""}
             </SheetDescription>
           </SheetHeader>
 
