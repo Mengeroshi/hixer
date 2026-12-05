@@ -59,6 +59,34 @@
     transform: translateX(0%);
     }
   }
+  @keyframes mix-holo-glow {
+    0%,
+    100% {
+      filter: brightness(1.05) contrast(1.1);
+      box-shadow:
+        -3px -3px 8px 0 rgb(38 230 247 / 0.45),
+        3px 3px 8px 0 rgb(247 89 228 / 0.45),
+        0 0 12px 2px rgb(255 231 89 / 0.35);
+    }
+    50% {
+      filter: brightness(1.2) contrast(1.25);
+      box-shadow:
+        -4px -4px 14px 0 rgb(38 230 247 / 0.7),
+        4px 4px 14px 0 rgb(247 89 228 / 0.7),
+        0 0 18px 4px rgb(255 231 89 / 0.55);
+    }
+  }
+  @keyframes mix-holo-sheen {
+    0%,
+    100% {
+      background-position: 0% 50%;
+      opacity: 0.55;
+    }
+    50% {
+      background-position: 100% 50%;
+      opacity: 0.9;
+    }
+  }
 }
 
 :root {
@@ -111,4 +139,33 @@
   .scrollbar {
     scrollbar-color: var(--sb-thumb-color) var(--sb-track-color);
   }
+}
+
+.mix-holo-badge {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  animation: mix-holo-glow 2.8s ease-in-out infinite;
+}
+
+.mix-holo-badge::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image:
+    url("https://assets.codepen.io/13471/sparkles.gif"),
+    linear-gradient(
+      125deg,
+      #ff008450 15%,
+      #fca40040 30%,
+      #ffff0030 40%,
+      #00ff8a20 60%,
+      #00cfff40 70%,
+      #cc4cfa50 85%
+    );
+  background-size: 180%, 200% 200%;
+  mix-blend-mode: color-dodge;
+  animation: mix-holo-sheen 3.2s ease-in-out infinite;
 }
