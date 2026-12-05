@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
@@ -442,20 +443,23 @@ function MediaEditor({
         {media.map((item, index) => (
           <li
             key={`${item.url}-${index}`}
-            className="relative overflow-hidden rounded-base border-2 border-border bg-surface-5"
+            className="relative aspect-square overflow-hidden rounded-base border-2 border-border bg-surface-5"
           >
             {item.type === "video" ? (
               <video
                 src={item.url}
-                className="aspect-square w-full object-cover"
+                className="size-full object-cover"
                 muted
                 playsInline
               />
             ) : (
-              <img
+              <Image
                 src={item.url}
                 alt=""
-                className="aspect-square w-full object-cover"
+                fill
+                sizes="50vw"
+                unoptimized={item.url.startsWith("blob:")}
+                className="object-cover"
               />
             )}
             <button

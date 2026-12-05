@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { useImperativeHandle, useState, type Ref } from "react"
 import { Minus, Pencil, Plus, Share2, X } from "lucide-react"
@@ -317,9 +318,11 @@ export function MixActions({
           <SheetHeader className="border-border shrink-0 border-b-2 px-4 pt-4 pb-3 pr-12">
             <div className="flex items-start gap-3">
               {image ? (
-                <img
+                <Image
                   src={image}
                   alt=""
+                  width={56}
+                  height={56}
                   className="size-14 shrink-0 rounded-xl border-2 border-border object-cover"
                 />
               ) : (

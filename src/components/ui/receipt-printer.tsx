@@ -11,7 +11,7 @@ export type ReceiptAmount = { label: React.ReactNode; amount: number }
 export type ReceiptPayment = {
   /** Small caption above the code, e.g. "Scan to pay · UPI". */
   label?: React.ReactNode
-  /** Your QR code (an <svg> or <img>). */
+  /** Your QR code (an <svg> or next/image). */
   code: React.ReactNode
   /** Shown under the code, e.g. a UPI ID. */
   id?: React.ReactNode
