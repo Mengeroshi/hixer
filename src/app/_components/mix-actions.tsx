@@ -1,23 +1,39 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
+import { useImperativeHandle, useState, type Ref } from "react"
 import { Minus, Pencil, Plus, Share2, X } from "lucide-react"
 
+import {
+  formSectionClass,
+  StepBack,
+} from "~/app/_components/start-shared"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
-import { Checkbox } from "~/components/ui/checkbox"
-import { Label } from "~/components/ui/label"
-import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
+import { Progress } from "~/components/ui/progress"
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "~/components/ui/sheet"
-import { addToStoreCart, formatMoney, parsePrice } from "~/lib/cart"
+import { Toggle } from "~/components/ui/toggle"
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
+import {
+  addToStoreCart,
+  formatMoney,
+  parsePrice,
+  setStoreCartItemQuantity,
+} from "~/lib/cart"
 import {
   lineTotalFromSelection,
   type MixExtra,
@@ -30,7 +46,28 @@ const fabClass =
 const actionClass =
   "grid size-11 place-items-center rounded-full border-2 border-border bg-surface-5 shadow-shadow"
 
-type MixActionsProps = {
+const optionToggleClass =
+  "bg-surface-5! text-foreground shadow-shadow transition-all data-pressed:translate-x-boxShadowX data-pressed:translate-y-boxShadowY data-pressed:bg-surface-2! data-pressed:text-foreground data-pressed:shadow-none aria-pressed:translate-x-boxShadowX aria-pressed:translate-y-boxShadowY aria-pressed:bg-surface-2! aria-pressed:text-foreground aria-pressed:shadow-none"
+
+type SheetStep = "variant" | "extras" | "quantity"
+
+export type MixActionsHandle = {
+  openOptions: (opts?: { variantName?: string }) => void
+}
+
+export function MixActions({
+  ref,
+  slug,
+  name,
+  price,
+  image,
+  available,
+  canEdit,
+  variants,
+  extras,
+  store,
+}: {
+  ref?: Ref<MixActionsHandle>
   slug: string
   name: string
   price: string
@@ -44,41 +81,76 @@ type MixActionsProps = {
     name: string
     handle: string
   }
-}
+}) {
+  const hasVariants = variants.length > 0
+  const hasExtras = extras.length > 0
+  const hasOptions = hasVariants || hasExtras
 
-export function MixActions({
-  slug,
-  name,
-  price,
-  image,
-  available,
-  canEdit,
-  variants,
-  extras,
-  store,
-}: MixActionsProps) {
-  const hasOptions = variants.length > 0 || extras.length > 0
-  const [open, setOpen] = useState(false)
+  const steps: SheetStep[] = []
+  if (hasVariants) steps.push("variant")
+  if (hasExtras) steps.push("extras")
+  if (hasOptions) steps.push("quantity")
+
+  const [fabOpen, setFabOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
+  const [removeOpen, setRemoveOpen] = useState(false)
+  const [stepIndex, setStepIndex] = useState(0)
   const [quantity, setQuantity] = useState(1)
-  const [variantName, setVariantName] = useState(variants[0]?.name ?? "")
+  const [variantName, setVariantName] = useState("")
   const [selectedExtras, setSelectedExtras] = useState<string[]>([])
+
+  const currentStep = steps[stepIndex] ?? "quantity"
+  const progressValue =
+    steps.length > 0 ? ((stepIndex + 1) / steps.length) * 100 : 100
+  const chosenVariant =
+    hasVariants && variantName !== "" ? variantName : undefined
 
   const selection = lineTotalFromSelection(
     variants,
     extras,
-    variants.length > 0 ? variantName : undefined,
+    chosenVariant,
     selectedExtras,
     price,
   )
-  const chargedAmount = selection.ok
-    ? selection.amount
-    : parsePrice(variants[0]?.price ?? price)
-  const lineTotal = formatMoney(chargedAmount * quantity)
+
+  const unitAmount = selection.ok ? selection.amount : null
+  const totalAmount = unitAmount !== null ? unitAmount * quantity : null
+  const unitPriceLabel =
+    unitAmount !== null
+      ? formatMoney(unitAmount)
+      : hasVariants
+        ? price
+        : formatMoney(parsePrice(price))
+  const totalPriceLabel =
+    totalAmount !== null ? formatMoney(totalAmount) : null
+
+  const summaryBadges = [
+    ...(chosenVariant ? [chosenVariant] : []),
+    ...selectedExtras,
+  ]
+
+  function resetSheet(opts?: { variantName?: string }) {
+    setQuantity(1)
+    setSelectedExtras([])
+    setVariantName(opts?.variantName ?? "")
+    setStepIndex(0)
+    setRemoveOpen(false)
+  }
+
+  function openOptions(opts?: { variantName?: string }) {
+    if (!available || !hasOptions) {
+      return
+    }
+    resetSheet(opts)
+    setFabOpen(false)
+    setCartOpen(true)
+  }
+
+  useImperativeHandle(ref, () => ({ openOptions }))
 
   async function handleShare() {
     const url = window.location.href
-    setOpen(false)
+    setFabOpen(false)
     try {
       if (navigator.share) {
         await navigator.share({ title: name, text: name, url })
@@ -88,12 +160,6 @@ export function MixActions({
     } catch {
       // user cancelled share
     }
-  }
-
-  function resetSheet() {
-    setQuantity(1)
-    setVariantName(variants[0]?.name ?? "")
-    setSelectedExtras([])
   }
 
   function addLine(qty: number, variant?: string, extraNames?: string[]) {
@@ -132,28 +198,76 @@ export function MixActions({
       addLine(1)
       return
     }
-    setOpen(false)
-    resetSheet()
-    setCartOpen(true)
+    openOptions()
+  }
+
+  function handleSheetOpenChange(open: boolean) {
+    setCartOpen(open)
+    if (!open) {
+      resetSheet()
+    }
+  }
+
+  function handleContinuar() {
+    if (currentStep === "variant" && variantName === "") {
+      return
+    }
+    if (stepIndex < steps.length - 1) {
+      setStepIndex((value) => value + 1)
+    }
+  }
+
+  function handleAtras() {
+    if (stepIndex > 0) {
+      setStepIndex((value) => value - 1)
+    }
   }
 
   function confirmCart() {
     if (!available || !selection.ok) {
-      setCartOpen(false)
       return
     }
     addLine(
       quantity,
-      variants.length > 0 ? variantName : undefined,
+      chosenVariant,
       selectedExtras.length > 0 ? selectedExtras : undefined,
     )
     setCartOpen(false)
+    resetSheet()
   }
+
+  function confirmRemove() {
+    setStoreCartItemQuantity(
+      store.slug,
+      {
+        slug,
+        variant: chosenVariant,
+        extras: selectedExtras.length > 0 ? selectedExtras : undefined,
+      },
+      0,
+    )
+    setRemoveOpen(false)
+    setCartOpen(false)
+    resetSheet()
+  }
+
+  function toggleExtra(extraName: string, pressed: boolean) {
+    setSelectedExtras((current) =>
+      pressed
+        ? current.includes(extraName)
+          ? current
+          : [...current, extraName]
+        : current.filter((entry) => entry !== extraName),
+    )
+  }
+
+  const canContinuar =
+    currentStep !== "variant" || variantName.trim().length > 0
 
   return (
     <>
       <div className="absolute right-4 bottom-24 z-10 flex flex-col items-center gap-3">
-        {open ? (
+        {fabOpen ? (
           <div className="flex flex-col items-center gap-3">
             <button
               type="button"
@@ -168,7 +282,7 @@ export function MixActions({
                 href={`/mixes/${slug}/edit`}
                 aria-label="Edit mix"
                 className={actionClass}
-                onClick={() => setOpen(false)}
+                onClick={() => setFabOpen(false)}
               >
                 <Pencil className="size-5" />
               </Link>
@@ -178,12 +292,12 @@ export function MixActions({
 
         <button
           type="button"
-          aria-label={open ? "Close actions" : "Open actions"}
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
+          aria-label={fabOpen ? "Close actions" : "Open actions"}
+          aria-expanded={fabOpen}
+          onClick={() => setFabOpen((value) => !value)}
           className={fabClass}
         >
-          {open ? <X className="size-5" /> : <Plus className="size-5" />}
+          {fabOpen ? <X className="size-5" /> : <Plus className="size-5" />}
         </button>
       </div>
 
@@ -195,126 +309,204 @@ export function MixActions({
         </div>
       ) : null}
 
-      <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+      <Sheet open={cartOpen} onOpenChange={handleSheetOpenChange}>
         <SheetContent
           side="bottom"
-          className="mx-auto max-h-[85dvh] max-w-[430px] overflow-y-auto rounded-t-2xl border-x-2 shadow-shadow"
+          className="mx-auto flex max-h-[85dvh] max-w-[430px] flex-col rounded-t-2xl border-x-2 p-0 shadow-shadow"
         >
-          <SheetHeader>
-            <SheetTitle>Agregar al carrito</SheetTitle>
-            <SheetDescription>
-              Elige cómo quieres {name} de {store.name}.
-            </SheetDescription>
+          <SheetHeader className="border-border shrink-0 border-b-2 px-4 pt-4 pb-3 pr-12">
+            <div className="flex items-start gap-3">
+              {image ? (
+                <img
+                  src={image}
+                  alt=""
+                  className="size-14 shrink-0 rounded-xl border-2 border-border object-cover"
+                />
+              ) : (
+                <div className="grid size-14 shrink-0 place-items-center rounded-xl border-2 border-border bg-surface-5 text-xs font-heading">
+                  {name.slice(0, 1)}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <SheetTitle className="truncate text-left">{name}</SheetTitle>
+                <p className="text-left text-lg font-heading">{unitPriceLabel}</p>
+                <SheetDescription className="sr-only">
+                  Resumen y opciones de {name}.
+                </SheetDescription>
+                {summaryBadges.length > 0 ? (
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {summaryBadges.map((badge, index) => (
+                      <li
+                        key={badge}
+                        className={`inline-flex w-fit rounded-xl border-2 border-border px-2.5 py-1 text-xs font-heading ${formSectionClass(index)}`}
+                      >
+                        {badge}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            </div>
           </SheetHeader>
 
-          <div className="space-y-5 px-4 py-2">
-            {variants.length > 0 ? (
-              <section>
-                <h3 className="text-sm font-heading">Variantes</h3>
-                <RadioGroup
-                  value={variantName}
-                  onValueChange={(value) => {
-                    if (typeof value === "string") {
-                      setVariantName(value)
-                    }
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
+            <div className="mb-4 flex items-center gap-3">
+              {stepIndex > 0 ? <StepBack onBack={handleAtras} /> : null}
+              <Progress
+                className="flex-1 [&_[data-slot=progress-indicator]]:bg-surface-1 [&_[data-slot=progress-track]]:bg-surface-5"
+                value={progressValue}
+              />
+            </div>
+
+            {currentStep === "variant" ? (
+              <div className="space-y-3">
+                <div>
+                  <h2 className="text-2xl font-heading">Variante</h2>
+                  <p className="text-sm">Elige una opción</p>
+                </div>
+                <ToggleGroup
+                  value={variantName !== "" ? [variantName] : []}
+                  onValueChange={(next) => {
+                    setVariantName(next[0] ?? "")
                   }}
-                  className="mt-2 gap-2"
+                  orientation="vertical"
+                  spacing={2}
+                  className="w-full items-stretch"
                 >
                   {variants.map((variant) => (
-                    <label
+                    <ToggleGroupItem
                       key={variant.name}
-                      className="flex items-center justify-between gap-3 rounded-xl border-2 border-border bg-surface-3 px-3 py-2"
+                      value={variant.name}
+                      className={`h-auto w-full justify-between px-3 py-3 ${optionToggleClass}`}
                     >
-                      <span className="flex items-center gap-3">
-                        <RadioGroupItem value={variant.name} />
-                        <span className="text-sm font-heading">
-                          {variant.name}
-                        </span>
-                      </span>
-                      <span className="text-sm font-heading">
-                        {formatMoney(parsePrice(variant.price))}
-                      </span>
-                    </label>
+                      <span>{variant.name}</span>
+                      <span>{formatMoney(parsePrice(variant.price))}</span>
+                    </ToggleGroupItem>
                   ))}
-                </RadioGroup>
-              </section>
+                </ToggleGroup>
+              </div>
             ) : null}
 
-            {extras.length > 0 ? (
-              <section>
-                <h3 className="text-sm font-heading">Extras</h3>
-                <ul className="mt-2 space-y-2">
-                  {extras.map((extra) => {
-                    const checked = selectedExtras.includes(extra.name)
-                    return (
-                      <li key={extra.name}>
-                        <label className="flex items-center justify-between gap-3 rounded-xl border-2 border-border bg-surface-5 px-3 py-2">
-                          <span className="flex items-center gap-3">
-                            <Checkbox
-                              checked={checked}
-                              onCheckedChange={(value) => {
-                                setSelectedExtras((current) =>
-                                  value
-                                    ? [...current, extra.name]
-                                    : current.filter(
-                                        (entry) => entry !== extra.name,
-                                      ),
-                                )
-                              }}
-                            />
-                            <Label className="text-sm font-heading">
-                              {extra.name}
-                            </Label>
-                          </span>
-                          <span className="text-sm font-heading">
-                            {formatMoney(parsePrice(extra.price))}
-                          </span>
-                        </label>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
+            {currentStep === "extras" ? (
+              <div className="space-y-3">
+                <div>
+                  <h2 className="text-2xl font-heading">Extras</h2>
+                  <p className="text-sm">Suma lo que quieras</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {extras.map((extra) => (
+                    <Toggle
+                      key={extra.name}
+                      pressed={selectedExtras.includes(extra.name)}
+                      onPressedChange={(next) =>
+                        toggleExtra(extra.name, next)
+                      }
+                      className={`h-auto w-fit px-3 py-2 ${optionToggleClass}`}
+                    >
+                      <span>{extra.name}</span>
+                      <span className="ml-1">
+                        {formatMoney(parsePrice(extra.price))}
+                      </span>
+                    </Toggle>
+                  ))}
+                </div>
+              </div>
             ) : null}
 
-            <div className="flex items-center justify-center gap-4 py-2">
-              <button
-                type="button"
-                aria-label="Decrease quantity"
-                disabled={quantity <= 1}
-                onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                className="grid size-11 place-items-center rounded-full border-2 border-border bg-surface-5 shadow-shadow disabled:opacity-40"
-              >
-                <Minus className="size-4" />
-              </button>
-              <span className="min-w-10 text-center text-2xl font-heading">
-                {quantity}
-              </span>
-              <button
-                type="button"
-                aria-label="Increase quantity"
-                onClick={() => setQuantity((value) => value + 1)}
-                className="grid size-11 place-items-center rounded-full border-2 border-border bg-surface-5 shadow-shadow"
-              >
-                <Plus className="size-4" />
-              </button>
-            </div>
+            {currentStep === "quantity" ? (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-2xl font-heading">Cantidad</h2>
+                  <p className="text-sm">Cuántos quieres</p>
+                </div>
+                <div className="flex items-center justify-center gap-4 py-2">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="neutral"
+                    aria-label="Decrease quantity"
+                    disabled={quantity <= 1}
+                    onClick={() =>
+                      setQuantity((value) => Math.max(1, value - 1))
+                    }
+                    className="bg-surface-5!"
+                  >
+                    <Minus className="size-4" />
+                  </Button>
+                  <span className="min-w-10 text-center text-2xl font-heading">
+                    {quantity}
+                  </span>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="neutral"
+                    aria-label="Increase quantity"
+                    onClick={() => setQuantity((value) => value + 1)}
+                    className="bg-surface-5!"
+                  >
+                    <Plus className="size-4" />
+                  </Button>
+                </div>
+                <Button
+                  type="button"
+                  variant="neutral"
+                  className="bg-surface-4! w-full"
+                  onClick={() => setRemoveOpen(true)}
+                >
+                  Eliminar
+                </Button>
+              </div>
+            ) : null}
           </div>
 
-          <SheetFooter>
-            <Button
-              type="button"
-              disabled={!selection.ok}
-              onClick={confirmCart}
-            >
-              Agregar {quantity} · {lineTotal}
-            </Button>
-            <SheetClose render={<Button variant="neutral" />}>
-              Cancelar
-            </SheetClose>
-          </SheetFooter>
+          <div className="border-border shrink-0 border-t-2 bg-surface-2 px-4 py-3">
+            {currentStep === "quantity" ? (
+              <Button
+                type="button"
+                className="w-full"
+                disabled={!selection.ok}
+                onClick={confirmCart}
+              >
+                {totalPriceLabel
+                  ? `Agregar al carrito · ${totalPriceLabel}`
+                  : "Agregar al carrito"}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                className="w-full"
+                disabled={!canContinuar}
+                onClick={handleContinuar}
+              >
+                Continuar
+              </Button>
+            )}
+          </div>
         </SheetContent>
       </Sheet>
+
+      <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
+        <AlertDialogContent className="bg-surface-5">
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Quitar del carrito?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se quita esta combinación del carrito si ya estaba agregada.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-surface-4!">
+              Cancelar
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              className="bg-surface-1!"
+              onClick={confirmRemove}
+            >
+              Eliminar
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }
