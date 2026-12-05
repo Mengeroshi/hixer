@@ -2,12 +2,19 @@
 
 import dynamic from "next/dynamic"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, Heart } from "lucide-react"
 
-import { MixActions } from "~/app/_components/mix-actions"
+import {
+  MixActions,
+  type MixActionsHandle,
+} from "~/app/_components/mix-actions"
 import { ProfileAvatar } from "~/app/_components/profile-avatar"
-import { formSectionClass, notify } from "~/app/_components/start-shared"
+import {
+  formSectionClass,
+  notify,
+  useHasMounted,
+} from "~/app/_components/start-shared"
 import {
   Accordion,
   AccordionContent,
@@ -202,6 +209,8 @@ export function MixDetail({
   liked?: boolean
   signedIn?: boolean
 }) {
+  const actionsRef = useRef<MixActionsHandle>(null)
+  const mounted = useHasMounted()
   const reel =
     mix.media.length > 0
       ? mix.media
@@ -264,14 +273,21 @@ export function MixDetail({
       body: (
         <ul className="space-y-2">
           {mix.variants.map((variant, index) => (
-            <li
-              key={variant.name}
-              className={`flex items-center justify-between gap-3 rounded-xl border-2 border-border px-3 py-2 text-sm ${formSectionClass(index)}`}
-            >
-              <span className="font-heading">{variant.name}</span>
-              <span className="font-heading">
-                {formatMoney(parsePrice(variant.price))}
-              </span>
+            <li key={variant.name}>
+              <button
+                type="button"
+                onClick={() =>
+                  actionsRef.current?.openOptions({
+                    variantName: variant.name,
+                  })
+                }
+                className={`flex w-full items-center justify-between gap-3 rounded-xl border-2 border-border px-3 py-2 text-left text-sm ${formSectionClass(index)}`}
+              >
+                <span className="font-heading">{variant.name}</span>
+                <span className="font-heading">
+                  {formatMoney(parsePrice(variant.price))}
+                </span>
+              </button>
             </li>
           ))}
         </ul>
@@ -418,7 +434,7 @@ export function MixDetail({
             </Link>
           ) : null}
 
-          {accordionSections.length > 0 ? (
+          {mounted && accordionSections.length > 0 ? (
             <Accordion multiple className="mt-6 flex flex-col gap-3">
               {accordionSections.map((section, index) => (
                 <AccordionItem key={section.title} value={section.title}>
@@ -437,6 +453,7 @@ export function MixDetail({
         {mix.store ? (
           <MixActions
             key={mix.slug}
+            ref={actionsRef}
             slug={mix.slug}
             name={mix.name}
             price={mix.price}
