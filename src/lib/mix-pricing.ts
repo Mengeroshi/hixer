@@ -114,5 +114,13 @@ export function lineTotalFromSelection(
     return { ok: true, amount }
   }
 
-  return { ok: true, amount: parsePrice(fallbackPrice) }
+  let amount = parsePrice(fallbackPrice)
+  for (const name of extraNames ?? []) {
+    const extra = extras.find((entry) => entry.name === name)
+    if (!extra) {
+      return { ok: false, message: "Ese extra no está en el mix." }
+    }
+    amount += parsePrice(extra.price)
+  }
+  return { ok: true, amount }
 }

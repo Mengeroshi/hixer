@@ -143,6 +143,7 @@ function present(
     slug: string
     name: string
     handle: string
+    ownerId?: string | null
     owner?: { image: string | null } | null
     image?: string | null
   } | null,
@@ -150,6 +151,7 @@ function present(
 ) {
   const variants = asVariants(row.variants)
   const media = asMedia(row.media)
+  const ownerId = store?.ownerId ?? null
   return {
     slug: row.slug,
     name: row.name,
@@ -168,6 +170,7 @@ function present(
     house: row.house,
     storeId: row.storeId,
     authorId: row.authorId,
+    accepted: Boolean(row.authorId && row.authorId !== ownerId),
     likeCount,
     store: store
       ? {
@@ -175,6 +178,7 @@ function present(
           name: store.name,
           handle: store.handle,
           image: store.image ?? store.owner?.image ?? null,
+          ownerId,
         }
       : null,
   }
@@ -350,6 +354,7 @@ export const mixRouter = createTRPCRouter({
               slug: true,
               name: true,
               handle: true,
+              ownerId: true,
               owner: { select: { image: true } },
             },
           },
