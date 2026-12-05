@@ -6,6 +6,22 @@ import * as React from "react"
 
 import { cn } from "~/lib/utils"
 
+type SliderValue = number | readonly number[]
+
+type SliderProps = {
+  className?: string
+  defaultValue?: SliderValue
+  value?: SliderValue
+  min?: number
+  max?: number
+  step?: number
+  disabled?: boolean
+  name?: string
+  "aria-label"?: string
+  onValueChange?: (value: SliderValue) => void
+  onValueCommitted?: (value: SliderValue) => void
+}
+
 function Slider({
   className,
   defaultValue,
@@ -13,16 +29,22 @@ function Slider({
   min = 0,
   max = 100,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) {
-  const _values = React.useMemo(
-    () =>
-      Array.isArray(value)
-        ? value
-        : Array.isArray(defaultValue)
-          ? defaultValue
-          : [min, max],
-    [value, defaultValue, min, max],
-  )
+}: SliderProps) {
+  const _values = React.useMemo((): number[] => {
+    if (typeof value === "number") {
+      return [value]
+    }
+    if (value) {
+      return Array.from(value)
+    }
+    if (typeof defaultValue === "number") {
+      return [defaultValue]
+    }
+    if (defaultValue) {
+      return Array.from(defaultValue)
+    }
+    return [min, max]
+  }, [value, defaultValue, min, max])
 
   return (
     <SliderPrimitive.Root

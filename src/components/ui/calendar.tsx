@@ -168,9 +168,12 @@ function CalendarDayButton({
     if (modifiers.focused) ref.current?.focus()
   }, [modifiers.focused])
 
-  const inRange =
-    modifiers.range_start || modifiers.range_middle || modifiers.range_end
-  const selectedSingle = modifiers.selected && !inRange
+  const inRange = [
+    modifiers.range_start,
+    modifiers.range_middle,
+    modifiers.range_end,
+  ].some(Boolean)
+  const selectedSingle = Boolean(modifiers.selected) && !inRange
 
   return (
     <button

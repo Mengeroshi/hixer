@@ -431,7 +431,7 @@ export function StoreProfile({
           {own ? (
             <Tabs
               value={tab}
-              onValueChange={(value) => {
+              onValueChange={(value: string) => {
                 if (value === "mixes" || value === "likes" || value === "history") {
                   setTab(value)
                 }

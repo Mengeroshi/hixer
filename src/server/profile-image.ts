@@ -25,10 +25,9 @@ export async function storeProfilePicture(
     return currentImage;
   }
 
-  const source =
-    currentImage && currentImage.startsWith("http")
-      ? currentImage
-      : blobatarSource(name);
+  const source = currentImage?.startsWith("http")
+    ? currentImage
+    : blobatarSource(name);
   const uploaded = await utapi.uploadFilesFromUrl(source);
   if (uploaded.error) {
     throw new TRPCError({
