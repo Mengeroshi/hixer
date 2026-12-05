@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url"
 import { spawn } from "node:child_process"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const vercelBin = path.join(root, "node_modules", ".bin", "vercel")
 
 async function loadEnvFile(fileName) {
   try {
@@ -36,7 +35,7 @@ async function loadEnvFile(fileName) {
 
 function run(args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(vercelBin, args, {
+    const child = spawn("npx", ["vercel", ...args], {
       cwd: root,
       stdio: "inherit",
       env: process.env,

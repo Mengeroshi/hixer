@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
@@ -462,13 +463,15 @@ export function StoreCart({
                 >
                   <Link
                     href={`/mixes/${item.slug}`}
-                    className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border-2 border-border bg-background"
+                    className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border-2 border-border bg-background"
                   >
                     {item.image ? (
-                      <img
+                      <Image
                         src={item.image}
                         alt={item.name}
-                        className="size-full object-cover"
+                        fill
+                        sizes="64px"
+                        className="object-cover"
                       />
                     ) : (
                       <span className="px-1 text-center text-[10px] font-heading leading-tight">
@@ -675,9 +678,12 @@ export function StoreCart({
                   label={`CoDi QR for ${qr.concept}`}
                 />
               ) : qr.imageSrc ? (
-                <img
+                <Image
                   src={qr.imageSrc}
                   alt={`CoDi QR for ${qr.concept}`}
+                  width={224}
+                  height={224}
+                  unoptimized
                   className="size-56 rounded-2xl border-2 border-border bg-white p-2 shadow-shadow"
                 />
               ) : (

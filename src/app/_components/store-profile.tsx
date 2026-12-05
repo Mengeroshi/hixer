@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { useState } from "react"
 import { Plus, UserRound } from "lucide-react"
@@ -127,10 +128,12 @@ function MixGrid({ mixes, empty }: { mixes: MixTile[]; empty: string }) {
       {mixes.map((mix) => {
         const tile = mix.image ? (
           <figure className="relative aspect-square overflow-hidden">
-            <img
+            <Image
               src={mix.image}
               alt={mix.name}
-              className="size-full object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
+              fill
+              sizes="(max-width: 768px) 33vw, 200px"
+              className="object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
             />
             <span
               aria-hidden

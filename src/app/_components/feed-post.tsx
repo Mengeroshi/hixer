@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { useState } from "react"
 import { Minus, Plus, ShoppingCart, Store } from "lucide-react"
@@ -77,15 +78,17 @@ export function FeedPost({ mix }: { mix: FeedMix }) {
       </div>
 
       <Link href={href} className="block">
-        <figure className="relative overflow-hidden border-y-2 border-border">
+        <figure className="relative aspect-[4/3] overflow-hidden border-y-2 border-border">
           {mix.image ? (
-            <img
+            <Image
               src={mix.image}
               alt={mix.name}
-              className="aspect-[4/3] w-full object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
+              fill
+              sizes="(max-width: 768px) 100vw, 640px"
+              className="object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
             />
           ) : (
-            <div className="grid aspect-[4/3] place-items-center bg-surface-5 p-6">
+            <div className="grid size-full place-items-center bg-surface-5 p-6">
               <Store className="size-10 text-foreground/40" />
             </div>
           )}

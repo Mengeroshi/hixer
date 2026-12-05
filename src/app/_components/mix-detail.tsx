@@ -1,6 +1,7 @@
 "use client"
 
 import dynamic from "next/dynamic"
+import Image from "next/image"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, Heart } from "lucide-react"
@@ -69,11 +70,13 @@ function MixStill({
   }
 
   return (
-    <figure className="relative overflow-hidden rounded-2xl border-2 border-border bg-surface-5 shadow-shadow">
-      <img
+    <figure className="relative aspect-square overflow-hidden rounded-2xl border-2 border-border bg-surface-5 shadow-shadow">
+      <Image
         src={url}
         alt={alt}
-        className="aspect-square w-full object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
+        fill
+        sizes="(max-width: 768px) 100vw, 360px"
+        className="object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
       />
       <span
         aria-hidden

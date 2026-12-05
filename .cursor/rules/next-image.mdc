@@ -1,0 +1,16 @@
+---
+description: Use next/image for every photo; never raw img
+alwaysApply: true
+---
+
+# Images
+
+Use `next/image` (`Image`) for every photo or raster image in the UI. Do not use a raw `<img>`.
+
+- Import from `next/image`.
+- Give `alt` (empty string only when decorative).
+- Prefer `fill` inside a `relative` sized parent with `sizes`, or set explicit `width` and `height`.
+- Keep `object-cover` / filter classes on `Image` the same way as before.
+- Use `unoptimized` for `blob:` drafts and `data:` URLs (QR payloads, local previews).
+- Remote hosts must be listed in `next.config.js` `images.remotePatterns` (UploadThing: `utfs.io`, `*.ufs.sh`).
+- Profile faces still go through `ProfileAvatar`; mix and cart photos use `Image` directly.
