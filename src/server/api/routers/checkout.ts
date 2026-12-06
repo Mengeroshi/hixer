@@ -161,6 +161,80 @@ function toPeyAmount(amount: number) {
   return Number((amount / 100).toFixed(2))
 }
 
+type SplitShareStatus = "PENDING" | "PAID" | "ERROR"
+
+type SplitShare = {
+  key: string
+  label: string
+  phone: string
+  userId?: string
+  amount: number
+  peyTransactionId: string | null
+  codiQrId?: string | null
+  status: SplitShareStatus
+  message?: string
+}
+
+type SplitMetadata = {
+  split: {
+    shares: SplitShare[]
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null
+  }
+  return value as Record<string, unknown>
+}
+
+function readSplitShares(metadata: unknown): SplitShare[] {
+  const root = asRecord(metadata)
+  const split = asRecord(root?.split)
+  const shares = split?.shares
+  if (!Array.isArray(shares)) {
+    return []
+  }
+  const parsed: SplitShare[] = []
+  for (const entry of shares) {
+    const row = asRecord(entry)
+    if (!row || typeof row.key !== "string") {
+      continue
+    }
+    const status: SplitShareStatus =
+      row.status === "PAID" || row.status === "ERROR" || row.status === "PENDING"
+        ? row.status
+        : "PENDING"
+    parsed.push({
+      key: row.key,
+      label: typeof row.label === "string" ? row.label : row.key,
+      phone: typeof row.phone === "string" ? row.phone : "",
+      userId: typeof row.userId === "string" ? row.userId : undefined,
+      amount: typeof row.amount === "number" ? row.amount : 0,
+      peyTransactionId:
+        typeof row.peyTransactionId === "string" ? row.peyTransactionId : null,
+      codiQrId: typeof row.codiQrId === "string" ? row.codiQrId : null,
+      status,
+      message: typeof row.message === "string" ? row.message : undefined,
+    })
+  }
+  return parsed
+}
+
+function equalShareAmounts(total: number, count: number, initiatorIndex: number) {
+  const each = Math.round((total / count) * 100) / 100
+  const amounts = Array.from({ length: count }, () => each)
+  const others = Number((each * (count - 1)).toFixed(2))
+  amounts[initiatorIndex] = Number((total - others).toFixed(2))
+  return amounts
+}
+
+function isBanxicoError(message: string) {
+  return /banxico|no\s+est[aá]\s+registr|unregistered|not\s+registered/i.test(
+    message,
+  )
+}
+
 function numRefFromDescription(description?: string | null) {
   if (!description) {
     return null
@@ -664,6 +738,473 @@ export const checkoutRouter = createTRPCRouter({
             error instanceof Error
               ? error.message
               : "Could not get payment link",
+        })
+      }
+    }),
+
+  createSplit: protectedProcedure
+    .input(
+      z.object({
+        storeSlug: z.string().trim().min(1),
+        amount: amountSchema,
+        items: z.array(cartItemSchema).min(1),
+        people: z
+          .array(
+            z.discriminatedUnion("kind", [
+              z.object({ kind: z.literal("self") }),
+              z.object({
+                kind: z.literal("user"),
+                userId: z.string().trim().min(1),
+              }),
+              z.object({
+                kind: z.literal("phone"),
+                phone: z
+                  .string()
+                  .trim()
+                  .transform((value) => value.replace(/\D/g, ""))
+                  .pipe(z.string().regex(/^[0-9]{10}$/)),
+              }),
+            ]),
+          )
+          .min(2)
+          .max(4),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (input.people.length < 2 || input.people.length > 4) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige de 2 a 4 personas.",
+        })
+      }
+
+      const selfCount = input.people.filter((person) => person.kind === "self")
+        .length
+      if (selfCount !== 1) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige de 2 a 4 personas.",
+        })
+      }
+
+      await assertCartLineTotals(ctx.db, input.items)
+      const store = await requirePayoutStore(ctx.db, input.storeSlug)
+      const total = toPeyAmount(input.amount)
+      const numRef = buildNumRef()
+      const description = buildConcept(store.name, numRef)
+
+      const me = await ctx.db.user.findUnique({
+        where: { id: ctx.session.user.id },
+        select: { id: true, phone: true, username: true, name: true },
+      })
+      const selfPhone = me?.phone?.replace(/\D/g, "") ?? ""
+      if (!me || selfPhone.length !== 10) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Agrega tu teléfono en el perfil.",
+        })
+      }
+
+      const resolved: Array<{
+        key: string
+        label: string
+        phone: string
+        userId?: string
+        isSelf: boolean
+      }> = []
+
+      for (const person of input.people) {
+        if (person.kind === "self") {
+          resolved.push({
+            key: "self",
+            label: me.username ? `@${me.username}` : me.name ?? "Yo",
+            phone: selfPhone,
+            userId: me.id,
+            isSelf: true,
+          })
+          continue
+        }
+
+        if (person.kind === "user") {
+          const user = await ctx.db.user.findUnique({
+            where: { id: person.userId },
+            select: { id: true, phone: true, username: true, name: true },
+          })
+          const phone = user?.phone?.replace(/\D/g, "") ?? ""
+          if (!user || phone.length !== 10) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "Elige de 2 a 4 personas.",
+            })
+          }
+          resolved.push({
+            key: user.id,
+            label: user.username ? `@${user.username}` : user.name ?? phone,
+            phone,
+            userId: user.id,
+            isSelf: false,
+          })
+          continue
+        }
+
+        resolved.push({
+          key: `phone:${person.phone}`,
+          label: person.phone,
+          phone: person.phone,
+          isSelf: false,
+        })
+      }
+
+      const keys = new Set(resolved.map((row) => row.key))
+      if (keys.size !== resolved.length) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige de 2 a 4 personas.",
+        })
+      }
+
+      const initiatorIndex = resolved.findIndex((row) => row.isSelf)
+      const amounts = equalShareAmounts(total, resolved.length, initiatorIndex)
+
+      const shares: SplitShare[] = []
+      for (let index = 0; index < resolved.length; index += 1) {
+        const person = resolved[index]!
+        const shareAmount = amounts[index]!
+        const shareNumRef = buildNumRef()
+        const shareConcept = buildConcept(store.name, shareNumRef)
+        try {
+          const push = await createCodiPush({
+            amount: shareAmount,
+            phoneNumber: person.phone,
+            concept: shareConcept,
+            numRef: shareNumRef,
+          })
+          shares.push({
+            key: person.key,
+            label: person.label,
+            phone: person.phone,
+            userId: person.userId,
+            amount: shareAmount,
+            peyTransactionId: push.transactionId,
+            status: "PENDING",
+          })
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "Could not send CoDi push"
+          shares.push({
+            key: person.key,
+            label: person.label,
+            phone: person.phone,
+            userId: person.userId,
+            amount: shareAmount,
+            peyTransactionId: null,
+            status: "ERROR",
+            message: isBanxicoError(message)
+              ? "Este número no está en Banxico."
+              : message,
+          })
+        }
+      }
+
+      const initiatorShare = shares.find((share) => share.key === "self")
+      const metadata: SplitMetadata = { split: { shares } }
+
+      const order = await createPendingOrder(ctx.db, {
+        userId: ctx.session.user.id,
+        store: {
+          id: store.id,
+          slug: store.slug,
+          name: store.name,
+          handle: store.handle,
+        },
+        amount: total,
+        numRef,
+        description,
+        items: input.items,
+        payableType: "API_CODI_PN",
+        peyTransactionId: initiatorShare?.peyTransactionId ?? undefined,
+        status: "PENDING",
+        metadata,
+      })
+
+      return {
+        orderId: order.id,
+        shares: shares.map((share) => ({
+          key: share.key,
+          label: share.label,
+          phone: share.phone,
+          amount: share.amount,
+          peyTransactionId: share.peyTransactionId,
+          status: share.status,
+          message: share.message,
+        })),
+      }
+    }),
+
+  getSplitStatus: protectedProcedure
+    .input(z.object({ orderId: z.string().trim().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const order = await ctx.db.order.findUnique({
+        where: { id: input.orderId },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          metadata: true,
+          peyTransactionId: true,
+          kitchenStatus: true,
+        },
+      })
+
+      if (!order) {
+        throw new TRPCError({ code: "NOT_FOUND" })
+      }
+      if (order.userId !== ctx.session.user.id) {
+        throw new TRPCError({ code: "FORBIDDEN" })
+      }
+
+      const shares = readSplitShares(order.metadata)
+      if (shares.length === 0) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No se pudo consultar el pago.",
+        })
+      }
+
+      for (const share of shares) {
+        if (share.status === "PAID") {
+          continue
+        }
+
+        if (share.peyTransactionId) {
+          try {
+            const result = await getTransaction(share.peyTransactionId)
+            const transaction = parsePeyTransaction(result.raw)
+            if (transaction?.status === "PAID") {
+              share.status = "PAID"
+              share.message = undefined
+            } else if (transaction?.status === "PENDING") {
+              share.status = "PENDING"
+            }
+          } catch {
+            // keep previous status on transient Pey errors
+          }
+          continue
+        }
+
+        if (share.codiQrId) {
+          try {
+            const result = await getCodiQrTransactions(share.codiQrId)
+            const itemsList = Array.isArray(
+              (result.raw as { items?: unknown } | null)?.items,
+            )
+              ? ((result.raw as { items: Array<{ id?: string; status?: string }> })
+                  .items ?? [])
+              : []
+            const paid = itemsList.find(
+              (item) =>
+                typeof item.id === "string" &&
+                (item.status === "PAID" || !item.status),
+            )
+            if (paid?.id) {
+              share.peyTransactionId = paid.id
+              share.status = "PAID"
+              share.message = undefined
+            }
+          } catch {
+            // keep previous status
+          }
+        }
+      }
+
+      const allPaid = shares.every((share) => share.status === "PAID")
+      const initiator = shares.find((share) => share.key === "self")
+      const metadata: SplitMetadata = { split: { shares } }
+
+      await ctx.db.order.update({
+        where: { id: order.id },
+        data: {
+          metadata,
+          ...(initiator?.peyTransactionId && !order.peyTransactionId
+            ? { peyTransactionId: initiator.peyTransactionId }
+            : {}),
+          ...(allPaid
+            ? {
+                status: "PAID",
+                paidAt: new Date(),
+                kitchenStatus: order.kitchenStatus ?? "RECEIVED",
+              }
+            : {}),
+        },
+      })
+
+      return {
+        orderId: order.id,
+        status: allPaid ? "PAID" : order.status,
+        initiatorTransactionId:
+          initiator?.peyTransactionId ?? order.peyTransactionId,
+        shares: shares.map((share) => ({
+          key: share.key,
+          label: share.label,
+          amount: share.amount,
+          phone: share.phone,
+          peyTransactionId: share.peyTransactionId,
+          codiQrId: share.codiQrId ?? null,
+          status: share.status,
+          message: share.message,
+        })),
+      }
+    }),
+
+  retrySplitShare: protectedProcedure
+    .input(
+      z.object({
+        orderId: z.string().trim().min(1),
+        key: z.string().trim().min(1),
+        method: z.enum(["qr", "push"]),
+        phone: z
+          .string()
+          .trim()
+          .transform((value) => value.replace(/\D/g, ""))
+          .pipe(z.string().regex(/^[0-9]{10}$/))
+          .optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const order = await ctx.db.order.findUnique({
+        where: { id: input.orderId },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          metadata: true,
+          storeName: true,
+          peyTransactionId: true,
+        },
+      })
+
+      if (!order) {
+        throw new TRPCError({ code: "NOT_FOUND" })
+      }
+      if (order.userId !== ctx.session.user.id) {
+        throw new TRPCError({ code: "FORBIDDEN" })
+      }
+      if (order.status === "PAID") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No se pudo reintentar el pago.",
+        })
+      }
+
+      const shares = readSplitShares(order.metadata)
+      const share = shares.find((row) => row.key === input.key)
+      if (!share || share.status === "PAID") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No se pudo reintentar el pago.",
+        })
+      }
+
+      const numRef = buildNumRef()
+      const concept = buildConcept(order.storeName, numRef)
+
+      try {
+        if (input.method === "qr") {
+          const qr = await createCodiQr({
+            amount: share.amount,
+            concept,
+            numRef,
+          })
+          share.codiQrId = qr.id
+          share.peyTransactionId = null
+          share.status = "PENDING"
+          share.message = undefined
+          const metadata: SplitMetadata = { split: { shares } }
+          await ctx.db.order.update({
+            where: { id: order.id },
+            data: { metadata },
+          })
+          return {
+            key: share.key,
+            status: share.status,
+            amount: share.amount,
+            peyTransactionId: share.peyTransactionId,
+            codiQrId: share.codiQrId,
+            qr: {
+              id: qr.id,
+              imageSrc: qr.imageSrc,
+              qrString: qr.qrString,
+              amount: qr.amount,
+              concept: qr.concept,
+              numRef: qr.numRef,
+            },
+          }
+        }
+
+        const phone = input.phone ?? share.phone
+        if (!/^[0-9]{10}$/.test(phone)) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "No se pudo reintentar el pago.",
+          })
+        }
+
+        const push = await createCodiPush({
+          amount: share.amount,
+          phoneNumber: phone,
+          concept,
+          numRef,
+        })
+        share.phone = phone
+        share.peyTransactionId = push.transactionId
+        share.codiQrId = null
+        share.status = "PENDING"
+        share.message = undefined
+
+        const metadata: SplitMetadata = { split: { shares } }
+        await ctx.db.order.update({
+          where: { id: order.id },
+          data: {
+            metadata,
+            ...(share.key === "self" && !order.peyTransactionId
+              ? { peyTransactionId: push.transactionId }
+              : {}),
+          },
+        })
+
+        return {
+          key: share.key,
+          status: share.status,
+          amount: share.amount,
+          peyTransactionId: share.peyTransactionId,
+          codiQrId: share.codiQrId,
+        }
+      } catch (error) {
+        if (error instanceof TRPCError) {
+          throw error
+        }
+        const message =
+          error instanceof Error ? error.message : "No se pudo reintentar el pago."
+        if (isBanxicoError(message)) {
+          share.status = "ERROR"
+          share.message = "Este número no está en Banxico."
+          const metadata: SplitMetadata = { split: { shares } }
+          await ctx.db.order.update({
+            where: { id: order.id },
+            data: { metadata },
+          })
+          return {
+            key: share.key,
+            status: share.status,
+            amount: share.amount,
+            peyTransactionId: share.peyTransactionId,
+            codiQrId: share.codiQrId ?? null,
+            message: share.message,
+          }
+        }
+        throw new TRPCError({
+          code: "BAD_GATEWAY",
+          message: "No se pudo reintentar el pago.",
         })
       }
     }),

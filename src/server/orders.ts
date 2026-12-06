@@ -118,6 +118,7 @@ export async function createPendingOrder(
     payableId?: string
     peyTransactionId?: string
     status?: string
+    metadata?: Prisma.InputJsonValue
   },
 ) {
   return db.order.create({
@@ -137,6 +138,7 @@ export async function createPendingOrder(
       payableId: input.payableId,
       peyTransactionId: input.peyTransactionId,
       status: input.status ?? "PENDING",
+      metadata: input.metadata,
     },
   })
 }

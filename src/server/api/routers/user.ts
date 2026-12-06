@@ -33,7 +33,13 @@ export const userRouter = createTRPCRouter({
   me: protectedProcedure.query(async ({ ctx }) => {
     const user = await ctx.db.user.findUnique({
       where: { id: ctx.session.user.id },
-      select: { phone: true, countryCode: true },
+      select: {
+        phone: true,
+        countryCode: true,
+        username: true,
+        name: true,
+        image: true,
+      },
     });
     if (!user) {
       throw new TRPCError({ code: "UNAUTHORIZED" });
@@ -41,8 +47,67 @@ export const userRouter = createTRPCRouter({
     return {
       phone: user.phone ?? "",
       countryCode: user.countryCode || "+52",
+      username: user.username ?? "",
+      name: user.name ?? "",
+      image: user.image ?? null,
     };
   }),
+
+  search: protectedProcedure
+    .input(
+      z.object({
+        mode: z.enum(["username", "phone"]),
+        query: z.string().trim(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const query = input.query.trim();
+      if (!query) {
+        return [];
+      }
+
+      if (input.mode === "username") {
+        const username = query.replace(/^@/, "").toLowerCase();
+        if (!username) {
+          return [];
+        }
+        return ctx.db.user.findMany({
+          where: {
+            username: { startsWith: username, mode: "insensitive" },
+            NOT: { id: ctx.session.user.id },
+          },
+          take: 8,
+          select: {
+            id: true,
+            username: true,
+            phone: true,
+            name: true,
+            image: true,
+          },
+          orderBy: { username: "asc" },
+        });
+      }
+
+      const phone = query.replace(/\D/g, "").slice(0, 10);
+      if (!phone) {
+        return [];
+      }
+      return ctx.db.user.findMany({
+        where: {
+          phone: { startsWith: phone },
+          NOT: { id: ctx.session.user.id },
+        },
+        take: 8,
+        select: {
+          id: true,
+          username: true,
+          phone: true,
+          name: true,
+          image: true,
+        },
+        orderBy: { phone: "asc" },
+      });
+    }),
 
   saveStart: protectedProcedure
     .input(explorerInput)
