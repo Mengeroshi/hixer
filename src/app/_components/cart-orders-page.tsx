@@ -2,11 +2,12 @@
 
 import Image from "next/image"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import { ArrowLeft, Minus, Plus, Trash2 } from "lucide-react"
 
 import { PaymentSuccessBody } from "~/app/_components/payment-success"
+import { ProceedToPaySheet } from "~/app/_components/proceed-to-pay-sheet"
 import { formSectionClass } from "~/app/_components/start-shared"
 import { Button } from "~/components/ui/button"
 import { Empty, EmptyTitle } from "~/components/ui/empty"
@@ -53,13 +54,23 @@ function useNow(intervalMs = 1000) {
 }
 
 export function CartOrdersPage({ signedIn }: { signedIn: boolean }) {
+  const router = useRouter()
   const searchParams = useSearchParams()
   const initialTab =
     searchParams.get("tab") === "orders" ? "orders" : "cart"
   const [tab, setTab] = useState<"cart" | "orders">(initialTab)
   const [carts, setCarts] = useState<StoreCart[]>([])
   const [receiptId, setReceiptId] = useState<string | null>(null)
+  const [payStoreSlug, setPayStoreSlug] = useState<string | null>(null)
   const now = useNow()
+
+  function openPay(storeSlug: string) {
+    if (!signedIn) {
+      router.push(`/login?callbackUrl=${encodeURIComponent("/cart")}`)
+      return
+    }
+    setPayStoreSlug(storeSlug)
+  }
 
   const activeOrders = api.checkout.activeOrders.useQuery(undefined, {
     enabled: signedIn,
@@ -133,6 +144,7 @@ export function CartOrdersPage({ signedIn }: { signedIn: boolean }) {
                   carts={carts}
                   singleStore={singleStore}
                   onChange={() => setCarts(listStoreCarts())}
+                  onPay={openPay}
                 />
               </TabsContent>
               <TabsContent
@@ -151,10 +163,19 @@ export function CartOrdersPage({ signedIn }: { signedIn: boolean }) {
               carts={carts}
               singleStore={singleStore}
               onChange={() => setCarts(listStoreCarts())}
+              onPay={openPay}
             />
           )}
         </div>
       </div>
+
+      <ProceedToPaySheet
+        open={Boolean(payStoreSlug)}
+        onOpenChange={(open) => {
+          if (!open) setPayStoreSlug(null)
+        }}
+        storeSlug={payStoreSlug ?? ""}
+      />
 
       <Sheet
         open={Boolean(receiptId)}
@@ -185,10 +206,12 @@ function CartPanels({
   carts,
   singleStore,
   onChange,
+  onPay,
 }: {
   carts: StoreCart[]
   singleStore: StoreCart | null
   onChange: () => void
+  onPay: (storeSlug: string) => void
 }) {
   if (carts.length === 0) {
     return (
@@ -331,12 +354,13 @@ function CartPanels({
                   })}
                 </ul>
                 {!singleStore ? (
-                  <Link
-                    href={`/stores/${cart.storeSlug}/cart`}
-                    className="inline-flex h-11 w-full items-center justify-center rounded-base border-2 border-border bg-surface-2 px-4 text-sm font-heading shadow-shadow"
+                  <Button
+                    type="button"
+                    className="bg-surface-2! h-11 w-full"
+                    onClick={() => onPay(cart.storeSlug)}
                   >
                     Proceder al pago · {formatMoney(total)}
-                  </Link>
+                  </Button>
                 ) : null}
               </li>
             )
@@ -346,12 +370,13 @@ function CartPanels({
 
       {singleStore ? (
         <div className="border-border absolute inset-x-0 bottom-0 border-t-2 bg-surface-2 px-4 py-3">
-          <Link
-            href={`/stores/${singleStore.storeSlug}/cart`}
-            className="inline-flex h-12 w-full items-center justify-center rounded-base border-2 border-border bg-main px-4 text-sm font-heading text-main-foreground shadow-shadow"
+          <Button
+            type="button"
+            className="h-12 w-full"
+            onClick={() => onPay(singleStore.storeSlug)}
           >
             Proceder al pago · {formatMoney(storeCartTotal(singleStore))}
-          </Link>
+          </Button>
         </div>
       ) : null}
     </div>
