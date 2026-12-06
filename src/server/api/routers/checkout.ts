@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server"
 import { z } from "zod"
 
 import { parsePrice } from "~/lib/cart"
+import { isKitchenStatus, KITCHEN_STATUSES } from "~/lib/kitchen"
 import {
   asExtras,
   asVariants,
@@ -421,6 +422,8 @@ export const checkoutRouter = createTRPCRouter({
         id: true,
         peyTransactionId: true,
         status: true,
+        kitchenStatus: true,
+        estimatedReadyAt: true,
         amount: true,
         currency: true,
         paymentMethod: true,
@@ -444,6 +447,8 @@ export const checkoutRouter = createTRPCRouter({
         id: true,
         peyTransactionId: true,
         status: true,
+        kitchenStatus: true,
+        estimatedReadyAt: true,
         amount: true,
         currency: true,
         description: true,
@@ -459,6 +464,103 @@ export const checkoutRouter = createTRPCRouter({
       buyerName: user.name?.trim() ? user.name.trim() : "Customer",
     }))
   }),
+
+  activeOrders: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db.order.findMany({
+      where: {
+        userId: ctx.session.user.id,
+        status: "PAID",
+        kitchenStatus: { in: [...KITCHEN_STATUSES] },
+      },
+      orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
+      select: {
+        id: true,
+        peyTransactionId: true,
+        storeName: true,
+        storeSlug: true,
+        kitchenStatus: true,
+        estimatedReadyAt: true,
+        amount: true,
+        createdAt: true,
+      },
+    })
+    return rows
+  }),
+
+  updateKitchen: protectedProcedure
+    .input(
+      z
+        .object({
+          orderId: z.string().trim().min(1),
+          kitchenStatus: z.enum(KITCHEN_STATUSES).optional(),
+          estimatedReadyAt: z.coerce.date().nullable().optional(),
+        })
+        .refine(
+          (value) =>
+            value.kitchenStatus !== undefined ||
+            value.estimatedReadyAt !== undefined,
+          { message: "No se pudo actualizar el pedido." },
+        ),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const order = await ctx.db.order.findUnique({
+        where: { id: input.orderId },
+        select: {
+          id: true,
+          status: true,
+          kitchenStatus: true,
+          store: { select: { ownerId: true } },
+        },
+      })
+
+      if (order?.store.ownerId !== ctx.session.user.id) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "No se pudo actualizar el pedido.",
+        })
+      }
+
+      if (order.status !== "PAID") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No se pudo actualizar el pedido.",
+        })
+      }
+
+      if (
+        input.kitchenStatus !== undefined &&
+        !isKitchenStatus(input.kitchenStatus)
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No se pudo actualizar el pedido.",
+        })
+      }
+
+      try {
+        return await ctx.db.order.update({
+          where: { id: order.id },
+          data: {
+            ...(input.kitchenStatus !== undefined
+              ? { kitchenStatus: input.kitchenStatus }
+              : {}),
+            ...(input.estimatedReadyAt !== undefined
+              ? { estimatedReadyAt: input.estimatedReadyAt }
+              : {}),
+          },
+          select: {
+            id: true,
+            kitchenStatus: true,
+            estimatedReadyAt: true,
+          },
+        })
+      } catch {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No se pudo actualizar el pedido.",
+        })
+      }
+    }),
 
   getOrderByTransaction: protectedProcedure
     .input(z.object({ peyTransactionId: z.string().trim().min(1) }))

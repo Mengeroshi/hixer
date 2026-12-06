@@ -159,6 +159,10 @@ model Order {
     /// Pey transaction ULID when known (set once paid / push created).
     peyTransactionId String?   @unique
     status           String    @default("PENDING")
+    /// Kitchen progress after PAID: RECEIVED | PREPARING | READY. Null while unpaid.
+    kitchenStatus    String?
+    /// Store owner estimate for when the order is ready.
+    estimatedReadyAt DateTime?
     amount           Float
     amountBase       Float?
     amountTip        Float?
@@ -191,6 +195,7 @@ model Order {
     @@index([storeSlug])
     @@index([userId])
     @@index([status])
+    @@index([kitchenStatus])
     @@index([numRef])
 }
 

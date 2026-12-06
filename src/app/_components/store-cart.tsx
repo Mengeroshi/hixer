@@ -21,7 +21,6 @@ import {
   formatMoney,
   getStoreCart,
   cartLineKey,
-  listStoreCarts,
   parsePrice,
   setStoreCartItemQuantity,
   subscribeCarts,
@@ -42,7 +41,6 @@ export function StoreCart({
 }) {
   const router = useRouter()
   const [cart, setCart] = useState<StoreCartData | null>(null)
-  const [allCarts, setAllCarts] = useState<StoreCartData[]>([])
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [step, setStep] = useState<CheckoutStep>("choose")
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
@@ -223,7 +221,6 @@ export function StoreCart({
   useEffect(() => {
     const sync = () => {
       setCart(getStoreCart(storeSlug))
-      setAllCarts(listStoreCarts())
     }
     sync()
     return subscribeCarts(sync)
@@ -403,47 +400,6 @@ export function StoreCart({
             </p>
           </Link>
 
-          {allCarts.length > 1 ? (
-            <div className="mt-4">
-              <p className="text-xs font-heading text-foreground/60">
-                Your carts
-              </p>
-              <ul className="mt-2 flex gap-2 overflow-x-auto pb-1">
-                {allCarts.map((entry) => {
-                  const count = entry.items.reduce(
-                    (total, item) => total + item.quantity,
-                    0,
-                  )
-                  const current = entry.storeSlug === storeSlug
-                  return (
-                    <li key={entry.storeSlug} className="shrink-0">
-                      {current ? (
-                        <span className="inline-flex h-10 items-center gap-2 rounded-full border-2 border-border bg-main px-3 text-sm font-heading shadow-shadow">
-                          <span className="max-w-[8rem] truncate">
-                            {entry.storeName}
-                          </span>
-                          <span className="text-xs">{count}</span>
-                        </span>
-                      ) : (
-                        <Link
-                          href={`/stores/${entry.storeSlug}/cart`}
-                          className="inline-flex h-10 items-center gap-2 rounded-full border-2 border-border bg-surface-5 px-3 text-sm font-heading shadow-shadow"
-                        >
-                          <span className="max-w-[8rem] truncate">
-                            {entry.storeName}
-                          </span>
-                          <span className="text-xs text-foreground/70">
-                            {count}
-                          </span>
-                        </Link>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          ) : null}
-
           {items.length === 0 ? (
             <div className="mt-10 rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
               <p className="font-heading">Your cart is empty</p>
@@ -487,12 +443,23 @@ export function StoreCart({
                     >
                       {item.name}
                     </Link>
-                    {item.variant || (item.extras?.length ?? 0) > 0 ? (
-                      <p className="mt-0.5 truncate text-xs text-foreground/70">
-                        {[item.variant, ...(item.extras ?? [])]
-                          .filter(Boolean)
-                          .join(" · ")}
+                    {item.variant ? (
+                      <p className="mt-0.5 text-xs">
+                        <span className="text-foreground/60">Variante </span>
+                        <span className="font-heading">{item.variant}</span>
                       </p>
+                    ) : null}
+                    {item.extras && item.extras.length > 0 ? (
+                      <ul className="mt-1 flex flex-wrap gap-1.5">
+                        {item.extras.map((extra) => (
+                          <li
+                            key={extra}
+                            className="inline-flex w-fit rounded-lg border-2 border-border bg-surface-2 px-2 py-0.5 text-xs font-heading"
+                          >
+                            {extra}
+                          </li>
+                        ))}
+                      </ul>
                     ) : null}
                     <p className="mt-1 text-sm font-heading">{item.price}</p>
 

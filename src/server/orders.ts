@@ -179,6 +179,11 @@ export async function upsertOrderFromPeyTransaction(
   const raw = input.raw as Prisma.InputJsonValue
   const items = (input.items ?? []) as Prisma.InputJsonValue
 
+  const kitchenStatus =
+    status === "PAID" && !existing?.kitchenStatus
+      ? "RECEIVED"
+      : undefined
+
   const data = {
     ...storeFields,
     status,
@@ -197,6 +202,7 @@ export async function upsertOrderFromPeyTransaction(
     raw,
     paidAt,
     peyCreatedAt,
+    ...(kitchenStatus ? { kitchenStatus } : {}),
     ...(input.items
       ? { items }
       : existing
@@ -234,10 +240,15 @@ export async function upsertOrderFromPeyTransaction(
       : null
 
   if (pending) {
+    const pendingKitchen =
+      status === "PAID" && !pending.kitchenStatus
+        ? { kitchenStatus: "RECEIVED" }
+        : {}
     return db.order.update({
       where: { id: pending.id },
       data: {
         ...data,
+        ...pendingKitchen,
         peyTransactionId: input.transaction.id,
         items: (input.items ??
           pending.items) as Prisma.InputJsonValue,
@@ -250,6 +261,7 @@ export async function upsertOrderFromPeyTransaction(
       userId: input.userId,
       peyTransactionId: input.transaction.id,
       ...data,
+      ...(status === "PAID" ? { kitchenStatus: "RECEIVED" } : {}),
       items,
     },
   })
