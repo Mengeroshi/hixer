@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
-import { QrCode, Smartphone } from "lucide-react"
+import { QrCode, Smartphone, Users } from "lucide-react"
 
 import { CodiQr } from "~/app/_components/codi-qr"
 import { Badge } from "~/components/ui/badge"
@@ -396,6 +396,27 @@ export function ProceedToPaySheet({
                     : me.isLoading
                       ? "Cargando teléfono…"
                       : "Agrega un teléfono en tu perfil"}
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy || subtotal <= 0 || !storeSlug}
+              onClick={() => {
+                router.push(`/split/${storeSlug}`)
+              }}
+              className="flex items-center gap-3 rounded-2xl border-2 border-border bg-surface-5 px-4 py-3 text-left shadow-shadow disabled:opacity-50"
+            >
+              <span className="grid size-10 place-items-center rounded-full border-2 border-border bg-surface-2">
+                <Users className="size-5" />
+              </span>
+              <span>
+                <span className="block text-sm font-heading">
+                  Dividir la cuenta
+                </span>
+                <span className="block text-xs text-foreground/70">
+                  Reparte el total entre 2 a 4 personas
                 </span>
               </span>
             </button>

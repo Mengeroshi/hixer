@@ -44,11 +44,15 @@ function hasMixAddCta(pathname: string) {
   return /^\/mixes\/[^/]+$/.test(pathname)
 }
 
+function hasSplitPayCta(pathname: string) {
+  return pathname.startsWith("/split/")
+}
+
 function barBottomClass(pathname: string) {
   if (hasBottomNav(pathname)) {
     return "bottom-28"
   }
-  if (hasMixAddCta(pathname)) {
+  if (hasMixAddCta(pathname) || hasSplitPayCta(pathname)) {
     return "bottom-24"
   }
   return "bottom-4"
