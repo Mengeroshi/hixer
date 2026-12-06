@@ -97,10 +97,12 @@ function formatDate(value?: Date | string | null) {
   }).format(new Date(value))
 }
 
-export function PaymentSuccess({
+export function PaymentSuccessBody({
   transactionId,
+  className,
 }: {
   transactionId: string
+  className?: string
 }) {
   const orderQuery = api.checkout.getOrderByTransaction.useQuery({
     peyTransactionId: transactionId,
@@ -225,6 +227,58 @@ export function PaymentSuccess({
     !getTransaction.isError
 
   return (
+    <div className={className}>
+      {loading ? (
+        <div className="mt-4 rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
+          <p className="font-heading">Loading receipt…</p>
+        </div>
+      ) : null}
+
+      {getTransaction.isError && !receipt ? (
+        <div className="mt-4 rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
+          <p className="font-heading">Could not load transaction</p>
+          <p className="mt-2 text-sm text-red-700">
+            {getTransaction.error.message}
+          </p>
+          <button
+            type="button"
+            className="mt-4 inline-flex h-11 items-center rounded-xl border-2 border-border bg-main px-4 text-sm font-heading shadow-shadow"
+            onClick={() => getTransaction.mutate({ id: transactionId })}
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+      {receipt ? (
+        <div className="mt-4 flex flex-col items-center pb-4">
+          <ReceiptPrinter
+            autoPrint
+            title="Receipt"
+            orderId={receipt.orderId}
+            merchant={receipt.merchant}
+            details={receipt.details}
+            items={receipt.items}
+            charges={receipt.charges}
+            thankYou={receipt.thankYou}
+            currency={receipt.currency}
+            locale="es-MX"
+          />
+          <p className="mt-4 max-w-sm break-all text-center font-mono text-[10px] text-foreground/50">
+            {order?.peyTransactionId ?? tx?.id ?? transactionId}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function PaymentSuccess({
+  transactionId,
+}: {
+  transactionId: string
+}) {
+  return (
     <div className="bg-secondary-background min-h-dvh text-foreground">
       <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-5">
         <div className="flex-1 overflow-y-auto px-4 pb-28">
@@ -242,47 +296,7 @@ export function PaymentSuccess({
             </div>
           </header>
 
-          {loading ? (
-            <div className="mt-10 rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
-              <p className="font-heading">Loading receipt…</p>
-            </div>
-          ) : null}
-
-          {getTransaction.isError && !receipt ? (
-            <div className="mt-10 rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
-              <p className="font-heading">Could not load transaction</p>
-              <p className="mt-2 text-sm text-red-700">
-                {getTransaction.error.message}
-              </p>
-              <button
-                type="button"
-                className="mt-4 inline-flex h-11 items-center rounded-xl border-2 border-border bg-main px-4 text-sm font-heading shadow-shadow"
-                onClick={() => getTransaction.mutate({ id: transactionId })}
-              >
-                Try again
-              </button>
-            </div>
-          ) : null}
-
-          {receipt ? (
-            <div className="mt-4 flex flex-col items-center pb-4">
-              <ReceiptPrinter
-                autoPrint
-                title="Receipt"
-                orderId={receipt.orderId}
-                merchant={receipt.merchant}
-                details={receipt.details}
-                items={receipt.items}
-                charges={receipt.charges}
-                thankYou={receipt.thankYou}
-                currency={receipt.currency}
-                locale="es-MX"
-              />
-              <p className="mt-4 max-w-sm break-all text-center font-mono text-[10px] text-foreground/50">
-                {order?.peyTransactionId ?? tx?.id ?? transactionId}
-              </p>
-            </div>
-          ) : null}
+          <PaymentSuccessBody transactionId={transactionId} />
         </div>
 
         <div className="relative z-30 mx-4 mb-4">

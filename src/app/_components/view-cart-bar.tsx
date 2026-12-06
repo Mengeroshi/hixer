@@ -3,17 +3,32 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
-import { ShoppingCart } from "lucide-react"
+import { ShoppingCart, Timer } from "lucide-react"
 
 import {
-  getActiveStoreCart,
+  formatMoney,
   listStoreCarts,
+  parsePrice,
   subscribeCarts,
   type StoreCart,
 } from "~/lib/cart"
+import {
+  formatReadyCountdown,
+  kitchenPulseClass,
+  kitchenStatusLabel,
+} from "~/lib/kitchen"
+import { api } from "~/trpc/react"
 
-function cartItemCount(cart: StoreCart) {
-  return cart.items.reduce((total, item) => total + item.quantity, 0)
+function cartsSummary(carts: StoreCart[]) {
+  let count = 0
+  let total = 0
+  for (const cart of carts) {
+    for (const item of cart.items) {
+      count += item.quantity
+      total += parsePrice(item.price) * item.quantity
+    }
+  }
+  return { count, total }
 }
 
 function hasBottomNav(pathname: string) {
@@ -25,46 +40,95 @@ function hasBottomNav(pathname: string) {
   )
 }
 
-export function ViewCartBar() {
-  const pathname = usePathname()
-  const [cart, setCart] = useState<StoreCart | null>(null)
-  const [cartCount, setCartCount] = useState(0)
+function hasMixAddCta(pathname: string) {
+  return /^\/mixes\/[^/]+$/.test(pathname)
+}
 
-  useEffect(() => {
-    const sync = () => {
-      setCart(getActiveStoreCart())
-      setCartCount(listStoreCarts().length)
-    }
-    sync()
-    return subscribeCarts(sync)
-  }, [])
-
-  if (!cart || cart.items.length === 0) {
-    return null
+function barBottomClass(pathname: string) {
+  if (hasBottomNav(pathname)) {
+    return "bottom-28"
   }
+  if (hasMixAddCta(pathname)) {
+    return "bottom-24"
+  }
+  return "bottom-4"
+}
 
-  const cartPath = `/stores/${cart.storeSlug}/cart`
+function shouldHideBar(pathname: string) {
   const onForm =
     pathname === "/mixes/new" ||
     pathname === "/edit-profile" ||
     pathname === "/start" ||
     /^\/mixes\/[^/]+\/edit$/.test(pathname)
-  if (
-    pathname === cartPath ||
-    (pathname.startsWith("/stores/") && pathname.endsWith("/cart")) ||
+  return (
+    pathname === "/cart" ||
     pathname === "/login" ||
     pathname.startsWith("/payment/") ||
+    (pathname.startsWith("/stores/") && pathname.endsWith("/cart")) ||
     onForm
-  ) {
+  )
+}
+
+export function ViewCartBar({ signedIn = false }: { signedIn?: boolean }) {
+  const pathname = usePathname()
+  const [carts, setCarts] = useState<StoreCart[]>([])
+  const [now, setNow] = useState(() => Date.now())
+
+  const activeOrders = api.checkout.activeOrders.useQuery(undefined, {
+    enabled: signedIn,
+    retry: false,
+    refetchInterval: signedIn ? 15_000 : false,
+  })
+
+  useEffect(() => {
+    const sync = () => setCarts(listStoreCarts())
+    sync()
+    return subscribeCarts(sync)
+  }, [])
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  if (shouldHideBar(pathname)) {
     return null
   }
 
-  const count = cartItemCount(cart)
-  const bottomClass = hasBottomNav(pathname) ? "bottom-28" : "bottom-4"
-  const label =
-    cartCount > 1
-      ? `View carts · ${cart.storeName}`
-      : `View cart · ${cart.storeName}`
+  const orders = activeOrders.data ?? []
+  const activeOrder = orders[0]
+  const { count, total } = cartsSummary(carts)
+  const bottomClass = barBottomClass(pathname)
+
+  if (activeOrder) {
+    return (
+      <div
+        className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 ${bottomClass}`}
+      >
+        <div className="pointer-events-none flex w-full max-w-[430px] justify-center px-4">
+          <Link
+            href="/cart?tab=orders"
+            className={`pointer-events-auto inline-flex h-12 max-w-full items-center justify-center gap-2 rounded-full border-2 border-border px-5 text-sm font-heading text-foreground shadow-shadow ${kitchenPulseClass(activeOrder.kitchenStatus)}`}
+          >
+            <Timer className="size-4 shrink-0" />
+            <span className="truncate">{activeOrder.storeName}</span>
+            <span aria-hidden>·</span>
+            <span className="shrink-0 truncate">
+              {kitchenStatusLabel(activeOrder.kitchenStatus)}
+            </span>
+            <span aria-hidden>·</span>
+            <span className="shrink-0">
+              {formatReadyCountdown(activeOrder.estimatedReadyAt, now)}
+            </span>
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  if (count === 0) {
+    return null
+  }
 
   return (
     <div
@@ -72,15 +136,15 @@ export function ViewCartBar() {
     >
       <div className="pointer-events-none flex w-full max-w-[430px] justify-center px-4">
         <Link
-          href={cartPath}
+          href="/cart"
           className="pointer-events-auto inline-flex h-12 items-center justify-center gap-2 rounded-full border-2 border-border bg-foreground px-5 text-sm font-heading text-background shadow-shadow"
         >
           <ShoppingCart className="size-4 shrink-0" />
-          <span className="truncate">{label}</span>
-          <span aria-hidden>·</span>
-          <span className="shrink-0">
-            {cartCount > 1 ? `${cartCount} stores` : count}
+          <span className="truncate">
+            {count} {count === 1 ? "item" : "items"}
           </span>
+          <span aria-hidden>·</span>
+          <span className="shrink-0">{formatMoney(total)}</span>
         </Link>
       </div>
     </div>

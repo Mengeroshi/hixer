@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 
 import { ViewCartBar } from "~/app/_components/view-cart-bar";
 import { Toaster } from "~/components/ui/toast";
+import { auth } from "~/server/auth";
 import { TRPCReactProvider } from "~/trpc/react";
 
 export const metadata: Metadata = {
@@ -24,13 +25,14 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const locale = (await cookies()).get("hixy-locale")?.value;
   const lang = locale === "es" || locale === "en" ? locale : "en";
+  const session = await auth();
 
   return (
     <html lang={lang} className={`${geist.variable}`}>
       <body className="relative isolate">
         <TRPCReactProvider>
           {children}
-          <ViewCartBar />
+          <ViewCartBar signedIn={Boolean(session?.user)} />
           <Toaster />
         </TRPCReactProvider>
       </body>
