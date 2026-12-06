@@ -30,6 +30,20 @@ function mexicoToday() {
 }
 
 export const userRouter = createTRPCRouter({
+  me: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.db.user.findUnique({
+      where: { id: ctx.session.user.id },
+      select: { phone: true, countryCode: true },
+    });
+    if (!user) {
+      throw new TRPCError({ code: "UNAUTHORIZED" });
+    }
+    return {
+      phone: user.phone ?? "",
+      countryCode: user.countryCode || "+52",
+    };
+  }),
+
   saveStart: protectedProcedure
     .input(explorerInput)
     .mutation(async ({ ctx, input }) => {

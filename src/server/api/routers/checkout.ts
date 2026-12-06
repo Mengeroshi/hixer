@@ -465,6 +465,49 @@ export const checkoutRouter = createTRPCRouter({
     }))
   }),
 
+  rejectPending: protectedProcedure
+    .input(z.object({ orderId: z.string().trim().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const order = await ctx.db.order.findUnique({
+        where: { id: input.orderId },
+        select: { id: true, status: true, userId: true },
+      })
+
+      if (!order) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "No se pudo cancelar el pago.",
+        })
+      }
+
+      if (order.userId !== ctx.session.user.id) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "No se pudo cancelar el pago.",
+        })
+      }
+
+      if (order.status !== "PENDING") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No se pudo cancelar el pago.",
+        })
+      }
+
+      try {
+        return await ctx.db.order.update({
+          where: { id: order.id },
+          data: { status: "REJECTED" },
+          select: { id: true, status: true },
+        })
+      } catch {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No se pudo cancelar el pago.",
+        })
+      }
+    }),
+
   activeOrders: protectedProcedure.query(async ({ ctx }) => {
     const rows = await ctx.db.order.findMany({
       where: {
