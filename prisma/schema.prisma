@@ -149,8 +149,20 @@ model User {
     authoredMixes Mix[]
     likes         Like[]
     orders        Order[]
+    cart          UserCart?
 
     @@unique([countryCode, phone])
+}
+
+/// Signed-in shopper cart. Same shape as localStorage `hixy:carts:v1`.
+model UserCart {
+    id        String   @id @default(cuid())
+    userId    String   @unique
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    /// Record<storeSlug, StoreCart>
+    carts     Json     @default("{}")
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
 }
 
 /// Checkout order backed by a Pey transaction (CoDi QR / push / payment link).

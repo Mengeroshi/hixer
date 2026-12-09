@@ -19,9 +19,18 @@ export type StoreCart = {
   items: CartItem[]
 }
 
-type CartsState = Record<string, StoreCart>
+export type CartsState = Record<string, StoreCart>
 
-function readCarts(): CartsState {
+type CartBackend = {
+  read: () => CartsState
+  write: (carts: CartsState) => void
+}
+
+function cloneCarts(carts: CartsState): CartsState {
+  return JSON.parse(JSON.stringify(carts)) as CartsState
+}
+
+function readGuestCarts(): CartsState {
   if (typeof window === "undefined") {
     return {}
   }
@@ -38,13 +47,142 @@ function readCarts(): CartsState {
   }
 }
 
-function writeCarts(carts: CartsState) {
+function writeGuestCarts(carts: CartsState) {
   try {
     localStorage.setItem(CART_KEY, JSON.stringify(carts))
     window.dispatchEvent(new Event(CART_EVENT))
   } catch {
     // ignore quota / private mode
   }
+}
+
+function clearGuestCarts() {
+  try {
+    localStorage.removeItem(CART_KEY)
+    window.dispatchEvent(new Event(CART_EVENT))
+  } catch {
+    // ignore
+  }
+}
+
+const guestBackend: CartBackend = {
+  read: readGuestCarts,
+  write: writeGuestCarts,
+}
+
+let backend: CartBackend = guestBackend
+let accountMemory: CartsState = {}
+let persistAccount: ((carts: CartsState) => void) | null = null
+let persistTimer: ReturnType<typeof setTimeout> | null = null
+
+function accountBackend(): CartBackend {
+  return {
+    read: () => cloneCarts(accountMemory),
+    write: (carts) => {
+      accountMemory = cloneCarts(carts)
+      window.dispatchEvent(new Event(CART_EVENT))
+      if (!persistAccount) {
+        return
+      }
+      if (persistTimer) {
+        clearTimeout(persistTimer)
+      }
+      const snapshot = cloneCarts(carts)
+      persistTimer = setTimeout(() => {
+        persistAccount?.(snapshot)
+      }, 300)
+    },
+  }
+}
+
+/** Guest cart stays in localStorage under `hixy:carts:v1`. */
+export function activateGuestCartBackend() {
+  if (persistTimer) {
+    clearTimeout(persistTimer)
+    persistTimer = null
+  }
+  persistAccount = null
+  accountMemory = {}
+  backend = guestBackend
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(CART_EVENT))
+  }
+}
+
+/** Account cart lives in memory and is persisted via `onPersist`. */
+export function activateAccountCartBackend(
+  carts: CartsState,
+  onPersist: (carts: CartsState) => void,
+) {
+  if (persistTimer) {
+    clearTimeout(persistTimer)
+    persistTimer = null
+  }
+  accountMemory = cloneCarts(carts)
+  persistAccount = onPersist
+  backend = accountBackend()
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(CART_EVENT))
+  }
+}
+
+export function peekGuestCarts(): CartsState {
+  return readGuestCarts()
+}
+
+export function wipeGuestCarts() {
+  clearGuestCarts()
+}
+
+export function mergeCartStates(
+  account: CartsState,
+  guest: CartsState,
+): CartsState {
+  const result = cloneCarts(account)
+  for (const [storeSlug, guestCart] of Object.entries(guest)) {
+    if (guestCart.items.length === 0) {
+      continue
+    }
+    const existing = result[storeSlug]
+    if (!existing) {
+      result[storeSlug] = {
+        storeSlug: guestCart.storeSlug,
+        storeName: guestCart.storeName,
+        storeHandle: guestCart.storeHandle,
+        items: guestCart.items.map((item) => ({
+          ...item,
+          extras: item.extras?.length ? [...item.extras] : undefined,
+        })),
+      }
+      continue
+    }
+    for (const item of guestCart.items) {
+      const match = existing.items.find((entry) => sameCartLine(entry, item))
+      if (match) {
+        match.quantity = Math.min(99, match.quantity + item.quantity)
+      } else {
+        existing.items.push({
+          ...item,
+          extras: item.extras?.length ? [...item.extras] : undefined,
+        })
+      }
+    }
+    existing.storeName = guestCart.storeName || existing.storeName
+    existing.storeHandle = guestCart.storeHandle || existing.storeHandle
+  }
+  return result
+}
+
+export function cartsHaveItems(carts: CartsState) {
+  return Object.values(carts).some((cart) => cart.items.length > 0)
+}
+
+function readCarts(): CartsState {
+  return backend.read()
+}
+
+function writeCarts(carts: CartsState) {
+  backend.write(carts)
 }
 
 function setActiveStoreSlug(storeSlug: string | null) {
