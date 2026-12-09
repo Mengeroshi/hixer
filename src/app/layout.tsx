@@ -4,6 +4,7 @@ import { type Metadata } from "next";
 import { Geist } from "next/font/google";
 import { cookies } from "next/headers";
 
+import { CartAccountSync } from "~/app/_components/cart-account-sync";
 import { ViewCartBar } from "~/app/_components/view-cart-bar";
 import { Toaster } from "~/components/ui/toast";
 import { auth } from "~/server/auth";
@@ -31,6 +32,7 @@ export default async function RootLayout({
     <html lang={lang} className={`${geist.variable}`}>
       <body className="relative isolate">
         <TRPCReactProvider>
+          <CartAccountSync signedIn={Boolean(session?.user)} />
           {children}
           <ViewCartBar signedIn={Boolean(session?.user)} />
           <Toaster />
