@@ -70,7 +70,7 @@ Steps:
 
 Exclusividad is not a create step. Existing `exclusive` values stay on edit payload when unchanged.
 
-`/mixes/[slug]/edit` is the same fields, already filled. Every section is an Accordion, open at the start. Back and "Listo" are icon buttons. Back returns to the mix.
+`/mixes/[slug]/edit` is the same fields, already filled. Accordion opens one section at a time; a section the person edited stays open. Back and "Listo" are sticky icon buttons. "Listo" is disabled until the draft differs from the saved mix. Back returns to the mix.
 
 On `/mixes/[slug]`, the reel is a Carousel. The price is the variant range, or the single variant price. Variants are a Radio Group, first one selected. Extras are Checkboxes, none checked. "Add to cart" sends one peso amount: selected variant plus checked extras. The heart from `specs/003-profile.md` stays, with `likeCount` beside it. "Available" and "Sold out" stay. "Exclusivo" or "Edición limitada" shows when set.
 
@@ -105,7 +105,7 @@ Empty: step one. Error: the sentence under the field. Success: the new mix at `/
 - [x] On the mix, picking Mediano and Boba adds one cart line whose price is the sum. A second variant is a second line.
 - [x] A store account skips Tienda de origen. An explorer picks from the Combobox or adds a custom store name.
 - [x] "Edición limitada" or "Exclusivo" shows on the mix. "Ninguno" shows neither.
-- [x] Edit opens the filled accordion. "Listo" saves. Back returns to the mix without saving.
+- [x] Edit opens one accordion section at a time; edited sections stay open. "Listo" is disabled until something changed, then saves. Back returns to the mix without saving.
 - [x] A checkout total that is not the variant plus extras returns "El total no coincide."
 - [x] The like control still toggles, and the number next to it is `likeCount`.
 
@@ -113,7 +113,7 @@ Empty: step one. Error: the sentence under the field. Success: the new mix at `/
 
 - The range is not typed. It is the lowest and highest variant price. The buyer’s radio replaces the mix price. Checked extras add to it. That is the cart amount.
 - The creator types every variant and extra. Radio Group and Checkbox are the buyer’s controls on the mix, because a radio on the create step would save only one variant.
-- Create ends in a review accordion (same rule as `/start`). Edit keeps the filled accordion from the start.
+- Create ends in a review accordion (same rule as `/start`). Edit opens one section at a time and keeps edited sections open.
 - Ingredients and tags are name rows. Preparation stays a free textarea and may be empty.
 - Likes are not a create step. The mix page already has the heart. This adds the count beside it.
 - `exclusive` is separate from `house`. This form does not write `house`. Exclusividad is not a create step.
@@ -126,3 +126,8 @@ Empty: step one. Error: the sentence under the field. Success: the new mix at `/
 ## ❓ Open questions
 
 None.
+
+## Deltas
+
+- Edit accordion: one section at a time; edited sections stay open.
+- Edit "Listo" disabled until dirty. Corner actions are sticky.

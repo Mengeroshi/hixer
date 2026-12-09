@@ -966,6 +966,19 @@ function StepBody({
   )
 }
 
+function draftFingerprint(draft: MixDraft) {
+  return JSON.stringify({
+    ...draft,
+    media: draft.media.map((item) => ({
+      type: item.type,
+      url: item.url,
+      local: Boolean(item.file),
+      name: item.file?.name ?? null,
+      size: item.file?.size ?? null,
+    })),
+  })
+}
+
 function MixSectionsAccordion({
   draft,
   setDraft,
@@ -989,10 +1002,42 @@ function MixSectionsAccordion({
   onClearError: (index: number) => void
   includeTienda: boolean
 }) {
+  const [open, setOpen] = useState<string[]>(["0"])
+  const [edited, setEdited] = useState(() => new Set<string>())
+
+  function markEdited(index: number) {
+    const key = String(index)
+    setEdited((current) => {
+      if (current.has(key)) {
+        return current
+      }
+      const next = new Set(current)
+      next.add(key)
+      return next
+    })
+    setOpen((current) =>
+      current.includes(key) ? current : [...current, key],
+    )
+  }
+
+  function handleOpenChange(next: Array<string | number>) {
+    const values = next.map(String)
+    const newlyOpened = values.filter((value) => !open.includes(value))
+    const active = newlyOpened.at(-1)
+    const nextOpen = new Set(edited)
+    if (active) {
+      nextOpen.add(active)
+    }
+    setOpen([...nextOpen])
+  }
+
   return (
     <Accordion
       multiple
-      defaultValue={steps.map((_, index) => String(index))}
+      value={open}
+      onValueChange={(next) => {
+        handleOpenChange(next as Array<string | number>)
+      }}
       className="flex flex-col gap-3"
     >
       {steps.map((section, index) => {
@@ -1011,6 +1056,7 @@ function MixSectionsAccordion({
                 draft={draft}
                 setDraft={(next) => {
                   onClearError(index)
+                  markEdited(index)
                   setDraft(next)
                 }}
                 shops={shops}
@@ -1199,10 +1245,12 @@ function MixCreateForm({
 function MixEditForm({ mix }: { mix: MixDetailData }) {
   const router = useRouter()
   const mounted = useHasMounted()
+  const [initialDraft] = useState(() => draftFromMix(mix))
   const [draft, setDraft] = useState(() => draftFromMix(mix))
   const [errors, setErrors] = useState<Record<number, string>>({})
   const [mediaError, setMediaError] = useState<string>()
   const [saving, setSaving] = useState(false)
+  const dirty = draftFingerprint(draft) !== draftFingerprint(initialDraft)
   const { startUpload } = useUploadThing("mixImage")
   const update = api.mix.update.useMutation({
     onSuccess: () => router.push(`/mixes/${mix.slug}`),
@@ -1210,6 +1258,9 @@ function MixEditForm({ mix }: { mix: MixDetailData }) {
   })
 
   async function submit() {
+    if (!dirty) {
+      return
+    }
     const nextErrors: Record<number, string> = {}
     for (let index = 0; index < steps.length; index += 1) {
       if (index === TIENDA_STEP) {
@@ -1255,6 +1306,7 @@ function MixEditForm({ mix }: { mix: MixDetailData }) {
         <CornerActions
           backHref={`/mixes/${mix.slug}`}
           pending={saving || update.isPending}
+          confirmDisabled={!dirty}
           onConfirm={() => void submit()}
         />
         {mounted ? (

@@ -3,8 +3,9 @@
 import dynamic from "next/dynamic"
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
-import { ArrowLeft, Heart } from "lucide-react"
+import { ArrowLeft, Heart, Pencil, Share2 } from "lucide-react"
 
 import {
   MixActions,
@@ -22,6 +23,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "~/components/ui/accordion"
+import { Button, buttonVariants } from "~/components/ui/button"
 import {
   Carousel,
   CarouselContent,
@@ -29,6 +31,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "~/components/ui/carousel"
+import { cn } from "~/lib/utils"
 import { formatMoney, parsePrice } from "~/lib/cart"
 import type {
   MixExclusive,
@@ -143,16 +146,29 @@ function specialBadges(mix: MixDetailData): SpecialBadge[] {
   return badges
 }
 
-function MixLikeControl({
+function LikeBadge({
+  pressed,
+  count,
+}: {
+  pressed: boolean
+  count: number
+}) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-xl border-2 border-border bg-surface-2 px-3 py-1.5 shadow-shadow">
+      <Heart className={`size-4 ${pressed ? "fill-current" : ""}`} />
+      <span className="text-sm font-heading">{count}</span>
+    </span>
+  )
+}
+
+function MixLikeControlLive({
   slug,
   liked,
   likeCount,
-  signedIn,
 }: {
   slug: string
   liked: boolean
   likeCount: number
-  signedIn: boolean
 }) {
   const [pressed, setPressed] = useState(liked)
   const [count, setCount] = useState(likeCount)
@@ -171,24 +187,6 @@ function MixLikeControl({
     }
   }
 
-  const control = (
-    <span className="inline-flex items-center gap-2 rounded-xl border-2 border-border bg-surface-2 px-3 py-1.5 shadow-shadow">
-      <Heart className={`size-4 ${pressed ? "fill-current" : ""}`} />
-      <span className="text-sm font-heading">{count}</span>
-    </span>
-  )
-
-  if (!signedIn) {
-    return (
-      <Link
-        href={`/login?callbackUrl=${encodeURIComponent(`/mixes/${slug}`)}`}
-        aria-label="Like"
-      >
-        {control}
-      </Link>
-    )
-  }
-
   return (
     <button
       type="button"
@@ -196,8 +194,45 @@ function MixLikeControl({
       aria-pressed={pressed}
       onClick={() => void toggleLike()}
     >
-      {control}
+      <LikeBadge pressed={pressed} count={count} />
     </button>
+  )
+}
+
+function MixLikeControl({
+  slug,
+  liked,
+  likeCount,
+  signedIn,
+}: {
+  slug: string
+  liked: boolean
+  likeCount: number
+  signedIn: boolean
+}) {
+  const mounted = useHasMounted()
+
+  if (!signedIn) {
+    return (
+      <Link
+        href={`/login?callbackUrl=${encodeURIComponent(`/mixes/${slug}`)}`}
+        aria-label="Like"
+      >
+        <LikeBadge pressed={liked} count={likeCount} />
+      </Link>
+    )
+  }
+
+  if (!mounted) {
+    return (
+      <span aria-label="Like">
+        <LikeBadge pressed={liked} count={likeCount} />
+      </span>
+    )
+  }
+
+  return (
+    <MixLikeControlLive slug={slug} liked={liked} likeCount={likeCount} />
   )
 }
 
@@ -212,8 +247,40 @@ export function MixDetail({
   liked?: boolean
   signedIn?: boolean
 }) {
+  const router = useRouter()
   const actionsRef = useRef<MixActionsHandle>(null)
   const mounted = useHasMounted()
+
+  function handleBack() {
+    try {
+      const referrer = document.referrer
+      if (referrer) {
+        const url = new URL(referrer)
+        if (url.origin === window.location.origin) {
+          router.back()
+          return
+        }
+      }
+    } catch {
+      // ignore bad referrer
+    }
+    router.push("/")
+  }
+
+  async function handleShare() {
+    const url = window.location.href
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: mix.name, text: mix.name, url })
+        return
+      }
+      await navigator.clipboard.writeText(url)
+      notify("success", "Enlace copiado")
+    } catch {
+      // user cancelled share
+    }
+  }
+
   const reel =
     mix.media.length > 0
       ? mix.media
@@ -323,17 +390,20 @@ export function MixDetail({
       <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-3">
         <div className="flex-1 overflow-y-auto px-4 pb-48">
           <header className="border-border bg-surface-4 -mx-4 flex items-center gap-3 border-b-2 px-4 py-4">
-            <Link
-              href="/profile"
-              aria-label="Back to profile"
-              className="grid size-10 place-items-center rounded-full border-2 border-border bg-surface-5 shadow-shadow"
+            <Button
+              type="button"
+              size="icon"
+              variant="neutral"
+              aria-label="Regresar"
+              onClick={handleBack}
+              className="bg-surface-5! shadow-shadow"
             >
               <ArrowLeft className="size-4" />
-            </Link>
+            </Button>
             <p className="text-sm font-heading">{mix.kind}</p>
           </header>
 
-          <div className="mt-4">
+          <div className="relative mt-4">
             {reel.length > 0 ? (
               <Carousel className="w-full">
                 <CarouselContent className="-ml-0">
@@ -374,6 +444,30 @@ export function MixDetail({
                 </div>
               </figure>
             )}
+
+            {canEdit ? (
+              <Link
+                href={`/mixes/${mix.slug}/edit`}
+                aria-label="Edit mix"
+                className={cn(
+                  buttonVariants({ size: "icon", variant: "neutral" }),
+                  "absolute top-3 left-3 z-20 bg-surface-5! shadow-shadow",
+                )}
+              >
+                <Pencil className="size-4" />
+              </Link>
+            ) : null}
+
+            <Button
+              type="button"
+              size="icon"
+              variant="neutral"
+              aria-label="Share mix"
+              onClick={() => void handleShare()}
+              className="absolute top-3 right-3 z-20 bg-surface-5! shadow-shadow"
+            >
+              <Share2 className="size-4" />
+            </Button>
           </div>
 
           <div className="mt-4 flex items-start justify-between gap-3">
@@ -466,7 +560,6 @@ export function MixDetail({
                 : (reel.find((item) => item.type === "image")?.url ?? "")
             }
             available={mix.available}
-            canEdit={canEdit}
             store={mix.store}
             variants={mix.variants}
             extras={mix.extras}
