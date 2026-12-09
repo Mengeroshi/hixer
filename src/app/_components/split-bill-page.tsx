@@ -8,6 +8,11 @@ import { ArrowLeft, Check, Plus } from "lucide-react"
 
 import { CodiQr } from "~/app/_components/codi-qr"
 import { ProfileAvatar } from "~/app/_components/profile-avatar"
+import {
+  RouletteSheet,
+  type RoulettePersonInput,
+  type RouletteWheelPerson,
+} from "~/app/_components/roulette-sheet"
 import { formSectionClass } from "~/app/_components/start-shared"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
@@ -97,6 +102,7 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
   const [formError, setFormError] = useState<string | null>(null)
   const [orderId, setOrderId] = useState<string | null>(null)
   const [shares, setShares] = useState<ShareView[]>([])
+  const [rouletteOpen, setRouletteOpen] = useState(false)
   const [retryPhone, setRetryPhone] = useState<Record<string, string>>({})
   const [activeQr, setActiveQr] = useState<{
     key: string
@@ -243,24 +249,45 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
     ])
   }
 
+  function peopleFromRows(): {
+    people: RoulettePersonInput[]
+    wheelPeople: RouletteWheelPerson[]
+  } {
+    const people: RoulettePersonInput[] = []
+    const wheelPeople: RouletteWheelPerson[] = []
+    for (const row of validRows) {
+      if (row.mode === "self") {
+        people.push({ kind: "self" })
+        wheelPeople.push({
+          key: "self",
+          label: me.data?.username
+            ? `@${me.data.username}`
+            : (me.data?.name ?? "Yo"),
+        })
+        continue
+      }
+      if (row.mode === "username" || row.selectedUser?.id) {
+        const user = row.selectedUser!
+        people.push({ kind: "user", userId: user.id })
+        wheelPeople.push({
+          key: user.id,
+          label: user.username
+            ? `@${user.username}`
+            : (user.name ?? user.phone ?? "User"),
+        })
+        continue
+      }
+      const phone = row.query.replace(/\D/g, "").slice(0, 10)
+      people.push({ kind: "phone", phone })
+      wheelPeople.push({ key: `phone:${phone}`, label: phone })
+    }
+    return { people, wheelPeople }
+  }
+
   function submitSplit() {
     if (!canPay || subtotal <= 0) return
     setFormError(null)
-    const people = validRows.map((row) => {
-      if (row.mode === "self") {
-        return { kind: "self" as const }
-      }
-      if (row.mode === "username" || row.selectedUser?.id) {
-        return {
-          kind: "user" as const,
-          userId: row.selectedUser!.id,
-        }
-      }
-      return {
-        kind: "phone" as const,
-        phone: row.query.replace(/\D/g, "").slice(0, 10),
-      }
-    })
+    const { people } = peopleFromRows()
     createSplit.mutate({
       storeSlug,
       amount: subtotal,
@@ -268,6 +295,8 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
       people,
     })
   }
+
+  const roulettePeople = peopleFromRows()
 
   if (!hydrated) {
     return (
@@ -298,7 +327,7 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-48">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-28">
           {!orderId ? (
             <div className="space-y-4">
               <div>
@@ -518,17 +547,38 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
 
         {!orderId ? (
           <div className="border-border absolute inset-x-0 bottom-0 z-20 border-t-2 bg-surface-2 px-4 py-3">
-            <Button
-              type="button"
-              className="h-12 w-full"
-              disabled={!canPay || createSplit.isPending || subtotal <= 0}
-              onClick={submitSplit}
-            >
-              {createSplit.isPending ? "Creando pagos…" : "Proceder al pago"}
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="neutral"
+                className="bg-surface-1! h-12 flex-1"
+                disabled={!canPay || createSplit.isPending || subtotal <= 0}
+                onClick={() => setRouletteOpen(true)}
+              >
+                La Ruleta
+              </Button>
+              <Button
+                type="button"
+                className="h-12 flex-1"
+                disabled={!canPay || createSplit.isPending || subtotal <= 0}
+                onClick={submitSplit}
+              >
+                {createSplit.isPending ? "Creando pagos…" : "Proceder al pago"}
+              </Button>
+            </div>
           </div>
         ) : null}
       </div>
+
+      <RouletteSheet
+        open={rouletteOpen}
+        onOpenChange={setRouletteOpen}
+        storeSlug={storeSlug}
+        amount={subtotal}
+        items={orderItemsFromCart(items)}
+        people={roulettePeople.people}
+        wheelPeople={roulettePeople.wheelPeople}
+      />
     </div>
   )
 }
@@ -553,19 +603,21 @@ function PersonRowEditor({
   onPickSelf: () => void
 }) {
   const searchMode = row.mode === "username" ? "username" : "phone"
-  const debouncedQuery = useDebouncedValue(row.query, 300)
+  const debouncedQuery = useDebouncedValue(row.query, 120)
   const search = api.user.search.useQuery(
     {
       mode: searchMode,
       query:
         searchMode === "username"
-          ? debouncedQuery.replace(/^@/, "")
+          ? debouncedQuery.replace(/^@/, "").toLowerCase()
           : debouncedQuery.replace(/\D/g, ""),
     },
     {
       enabled:
         !row.locked &&
         debouncedQuery.trim().length >= (searchMode === "username" ? 1 : 3),
+      staleTime: 30_000,
+      placeholderData: (previous) => previous,
     },
   )
 

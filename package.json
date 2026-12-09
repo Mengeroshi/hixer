@@ -48,6 +48,7 @@
     "next": "^15.2.3",
     "next-auth": "5.0.0-beta.25",
     "react": "^19.0.0",
+    "react-custom-roulette": "^1.4.1",
     "react-day-picker": "^9",
     "react-dom": "^19.0.0",
     "react-easy-crop": "^6.2.5",

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 
+import { DEFAULT_PAYOUT } from "~/lib/payout"
 import { db } from "~/server/db"
 
 function slugify(value: string) {
@@ -75,6 +76,8 @@ export async function ensureOwnedStore(user: {
       followers: "0",
       following: 0,
       ownerId: user.id,
+      payoutName: DEFAULT_PAYOUT.payoutName,
+      payoutClabe: DEFAULT_PAYOUT.payoutClabe,
     },
   })
 }

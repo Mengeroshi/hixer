@@ -71,9 +71,10 @@ export const userRouter = createTRPCRouter({
         if (!username) {
           return [];
         }
+        // Usernames are stored lowercase; skip insensitive so the unique index can be used.
         return ctx.db.user.findMany({
           where: {
-            username: { startsWith: username, mode: "insensitive" },
+            username: { startsWith: username },
             NOT: { id: ctx.session.user.id },
           },
           take: 8,

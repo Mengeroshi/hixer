@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { parsePrice } from "~/lib/cart"
 import { isKitchenStatus, KITCHEN_STATUSES } from "~/lib/kitchen"
+import { DEFAULT_PAYOUT } from "~/lib/payout"
 import {
   asExtras,
   asVariants,
@@ -92,14 +93,11 @@ async function requirePayoutStore(
     throw new TRPCError({ code: "NOT_FOUND", message: "Store not found" })
   }
 
-  if (!store.payoutClabe || !store.payoutName) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "This store has no payout account yet",
-    })
+  return {
+    ...store,
+    payoutName: store.payoutName.trim() || DEFAULT_PAYOUT.payoutName,
+    payoutClabe: store.payoutClabe.trim() || DEFAULT_PAYOUT.payoutClabe,
   }
-
-  return store
 }
 
 const amountSchema = z.number().positive().max(100_000)
@@ -178,6 +176,91 @@ type SplitShare = {
 type SplitMetadata = {
   split: {
     shares: SplitShare[]
+  }
+}
+
+type RoulettePerson = {
+  key: string
+  label: string
+  phone: string
+  userId?: string
+}
+
+type RouletteMetadata = {
+  roulette: {
+    people: RoulettePerson[]
+    winnerKey: string
+    peyTransactionId: string | null
+    spinStartedAt: string
+    status: "PENDING" | "PAID" | "ERROR"
+    message?: string
+  }
+}
+
+const peopleInputSchema = z
+  .array(
+    z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("self") }),
+      z.object({
+        kind: z.literal("user"),
+        userId: z.string().trim().min(1),
+      }),
+      z.object({
+        kind: z.literal("phone"),
+        phone: z
+          .string()
+          .trim()
+          .transform((value) => value.replace(/\D/g, ""))
+          .pipe(z.string().regex(/^[0-9]{10}$/)),
+      }),
+    ]),
+  )
+  .min(2)
+  .max(4)
+
+function readRoulette(metadata: unknown): RouletteMetadata["roulette"] | null {
+  const root = asRecord(metadata)
+  const roulette = asRecord(root?.roulette)
+  if (!roulette) {
+    return null
+  }
+  const peopleRaw = roulette.people
+  if (!Array.isArray(peopleRaw)) {
+    return null
+  }
+  const people: RoulettePerson[] = []
+  for (const entry of peopleRaw) {
+    const row = asRecord(entry)
+    if (!row || typeof row.key !== "string") continue
+    people.push({
+      key: row.key,
+      label: typeof row.label === "string" ? row.label : row.key,
+      phone: typeof row.phone === "string" ? row.phone : "",
+      userId: typeof row.userId === "string" ? row.userId : undefined,
+    })
+  }
+  if (people.length < 2) {
+    return null
+  }
+  const status =
+    roulette.status === "PAID" ||
+    roulette.status === "ERROR" ||
+    roulette.status === "PENDING"
+      ? roulette.status
+      : "PENDING"
+  return {
+    people,
+    winnerKey: typeof roulette.winnerKey === "string" ? roulette.winnerKey : "",
+    peyTransactionId:
+      typeof roulette.peyTransactionId === "string"
+        ? roulette.peyTransactionId
+        : null,
+    spinStartedAt:
+      typeof roulette.spinStartedAt === "string"
+        ? roulette.spinStartedAt
+        : new Date().toISOString(),
+    status,
+    message: typeof roulette.message === "string" ? roulette.message : undefined,
   }
 }
 
@@ -1206,6 +1289,306 @@ export const checkoutRouter = createTRPCRouter({
           code: "BAD_GATEWAY",
           message: "No se pudo reintentar el pago.",
         })
+      }
+    }),
+
+  createRouletteSpin: protectedProcedure
+    .input(
+      z.object({
+        storeSlug: z.string().trim().min(1),
+        amount: amountSchema,
+        items: z.array(cartItemSchema).min(1),
+        people: peopleInputSchema,
+        orderId: z.string().trim().min(1).nullable().optional(),
+        winnerKey: z.string().trim().min(1).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (input.people.length < 2 || input.people.length > 4) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige de 2 a 4 personas.",
+        })
+      }
+
+      const selfCount = input.people.filter((person) => person.kind === "self")
+        .length
+      if (selfCount !== 1) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige de 2 a 4 personas.",
+        })
+      }
+
+      await assertCartLineTotals(ctx.db, input.items)
+      const store = await requirePayoutStore(ctx.db, input.storeSlug)
+      // Roulette charges cart total ÷ 1000 (MXN for Pey).
+      const total = Number((input.amount / 1000).toFixed(2))
+      if (!(total > 0)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige de 2 a 4 personas.",
+        })
+      }
+      const numRef = buildNumRef()
+      const description = buildConcept(store.name, numRef)
+
+      const me = await ctx.db.user.findUnique({
+        where: { id: ctx.session.user.id },
+        select: { id: true, phone: true, username: true, name: true },
+      })
+      const selfPhone = me?.phone?.replace(/\D/g, "") ?? ""
+      if (!me || selfPhone.length !== 10) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Agrega tu teléfono en el perfil.",
+        })
+      }
+
+      const resolved: RoulettePerson[] = []
+      for (const person of input.people) {
+        if (person.kind === "self") {
+          resolved.push({
+            key: "self",
+            label: me.username ? `@${me.username}` : (me.name ?? "Yo"),
+            phone: selfPhone,
+            userId: me.id,
+          })
+          continue
+        }
+        if (person.kind === "user") {
+          const user = await ctx.db.user.findUnique({
+            where: { id: person.userId },
+            select: { id: true, phone: true, username: true, name: true },
+          })
+          const phone = user?.phone?.replace(/\D/g, "") ?? ""
+          if (!user || phone.length !== 10) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "Elige de 2 a 4 personas.",
+            })
+          }
+          resolved.push({
+            key: user.id,
+            label: user.username ? `@${user.username}` : (user.name ?? phone),
+            phone,
+            userId: user.id,
+          })
+          continue
+        }
+        resolved.push({
+          key: `phone:${person.phone}`,
+          label: person.phone,
+          phone: person.phone,
+        })
+      }
+
+      const keys = new Set(resolved.map((row) => row.key))
+      if (keys.size !== resolved.length) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige de 2 a 4 personas.",
+        })
+      }
+
+      const picked = input.winnerKey
+        ? resolved.find((person) => person.key === input.winnerKey)
+        : null
+      const winner =
+        picked ?? resolved[Math.floor(Math.random() * resolved.length)]!
+      if (input.winnerKey && !picked) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige de 2 a 4 personas.",
+        })
+      }
+      const spinStartedAt = new Date().toISOString()
+
+      let peyTransactionId: string | null = null
+      let status: "PENDING" | "ERROR" = "PENDING"
+      let message: string | undefined
+
+      try {
+        const push = await createCodiPush({
+          amount: total,
+          phoneNumber: winner.phone,
+          concept: description,
+          numRef,
+        })
+        peyTransactionId = push.transactionId
+      } catch (error) {
+        const errMessage =
+          error instanceof Error ? error.message : "Could not send CoDi push"
+        status = "ERROR"
+        message = isBanxicoError(errMessage)
+          ? "Este número no está en Banxico."
+          : errMessage
+      }
+
+      const roulette: RouletteMetadata["roulette"] = {
+        people: resolved,
+        winnerKey: winner.key,
+        peyTransactionId,
+        spinStartedAt,
+        status,
+        message,
+      }
+      const metadata: RouletteMetadata = { roulette }
+
+      if (input.orderId) {
+        const existing = await ctx.db.order.findUnique({
+          where: { id: input.orderId },
+          select: {
+            id: true,
+            userId: true,
+            status: true,
+            metadata: true,
+          },
+        })
+        if (existing?.userId !== ctx.session.user.id) {
+          throw new TRPCError({ code: "FORBIDDEN" })
+        }
+        if (existing.status !== "PENDING" || !readRoulette(existing.metadata)) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "No se pudo girar de nuevo.",
+          })
+        }
+
+        await ctx.db.order.update({
+          where: { id: existing.id },
+          data: {
+            metadata,
+            peyTransactionId: peyTransactionId ?? undefined,
+            payableType: "API_CODI_PN",
+            numRef,
+            description,
+          },
+        })
+
+        return {
+          orderId: existing.id,
+          winnerKey: winner.key,
+          label: winner.label,
+          peyTransactionId,
+          spinStartedAt,
+          status,
+          message,
+        }
+      }
+
+      const order = await createPendingOrder(ctx.db, {
+        userId: ctx.session.user.id,
+        store: {
+          id: store.id,
+          slug: store.slug,
+          name: store.name,
+          handle: store.handle,
+        },
+        amount: total,
+        numRef,
+        description,
+        items: input.items,
+        payableType: "API_CODI_PN",
+        peyTransactionId: peyTransactionId ?? undefined,
+        status: "PENDING",
+        metadata,
+      })
+
+      return {
+        orderId: order.id,
+        winnerKey: winner.key,
+        label: winner.label,
+        peyTransactionId,
+        spinStartedAt,
+        status,
+        message,
+      }
+    }),
+
+  getRouletteStatus: protectedProcedure
+    .input(z.object({ orderId: z.string().trim().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const order = await ctx.db.order.findUnique({
+        where: { id: input.orderId },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          metadata: true,
+          kitchenStatus: true,
+          peyTransactionId: true,
+        },
+      })
+
+      if (!order) {
+        throw new TRPCError({ code: "NOT_FOUND" })
+      }
+      if (order.userId !== ctx.session.user.id) {
+        throw new TRPCError({ code: "FORBIDDEN" })
+      }
+
+      const roulette = readRoulette(order.metadata)
+      if (!roulette) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No se pudo consultar el pago.",
+        })
+      }
+
+      if (roulette.status === "ERROR") {
+        const started = Date.parse(roulette.spinStartedAt)
+        const elapsed = Number.isFinite(started)
+          ? Math.floor((Date.now() - started) / 1000)
+          : 60
+        return {
+          status: "ERROR" as const,
+          peyTransactionId: roulette.peyTransactionId,
+          winnerKey: roulette.winnerKey,
+          message: roulette.message,
+          secondsLeft: Math.max(0, 60 - elapsed),
+        }
+      }
+
+      if (roulette.peyTransactionId) {
+        try {
+          const result = await getTransaction(roulette.peyTransactionId)
+          const transaction = parsePeyTransaction(result.raw)
+          if (transaction?.status === "PAID") {
+            roulette.status = "PAID"
+            await ctx.db.order.update({
+              where: { id: order.id },
+              data: {
+                status: "PAID",
+                paidAt: new Date(),
+                kitchenStatus: order.kitchenStatus ?? "RECEIVED",
+                peyTransactionId: roulette.peyTransactionId,
+                metadata: { roulette },
+              },
+            })
+            return {
+              status: "PAID" as const,
+              peyTransactionId: roulette.peyTransactionId,
+              winnerKey: roulette.winnerKey,
+              secondsLeft: 0,
+            }
+          }
+        } catch {
+          // keep PENDING on transient Pey errors
+        }
+      }
+
+      const started = Date.parse(roulette.spinStartedAt)
+      const elapsed = Number.isFinite(started)
+        ? Math.floor((Date.now() - started) / 1000)
+        : 60
+      const secondsLeft = Math.max(0, 60 - elapsed)
+
+      return {
+        status: "PENDING" as const,
+        peyTransactionId: roulette.peyTransactionId,
+        winnerKey: roulette.winnerKey,
+        secondsLeft,
       }
     }),
 })
