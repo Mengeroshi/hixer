@@ -60,6 +60,8 @@ export function ProceedToPaySheet({
   const [phoneNumber, setPhoneNumber] = useState("")
   const [payBadge, setPayBadge] = useState<PayBadge>(null)
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null)
+  const pendingOrderIdRef = useRef<string | null>(null)
+  pendingOrderIdRef.current = pendingOrderId
   const [qr, setQr] = useState<{
     id: string
     imageSrc: string | null
@@ -160,26 +162,23 @@ export function ProceedToPaySheet({
 
       const raw =
         data.raw && typeof data.raw === "object" && !Array.isArray(data.raw)
-          ? (data.raw as { id?: unknown; status?: unknown; data?: unknown })
+          ? (data.raw as { status?: unknown; data?: unknown })
           : null
       const nested =
         raw?.data && typeof raw.data === "object" && !Array.isArray(raw.data)
-          ? (raw.data as { id?: unknown; status?: unknown })
+          ? (raw.data as { status?: unknown })
           : null
       const status =
         data.order?.status ??
         (typeof raw?.status === "string" ? raw.status : null) ??
         (typeof nested?.status === "string" ? nested.status : null) ??
         ""
-      const id =
-        data.order?.peyTransactionId ??
-        (typeof raw?.id === "string" ? raw.id : null) ??
-        (typeof nested?.id === "string" ? nested.id : null)
+      const successOrderId = data.order?.id ?? pendingOrderIdRef.current
 
-      if (status === "PAID" && id) {
+      if (status === "PAID" && successOrderId) {
         setPayBadge("PAID")
         setPendingOrderId(null)
-        router.push(`/payment/${id}`)
+        router.push(`/operation-success/${successOrderId}`)
       }
     },
     onError: (error) => {

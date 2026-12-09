@@ -281,9 +281,7 @@ function HistoryList({
           .slice(0, 2)
           .map((item) => item.name)
           .join(" · ")
-        const href = order.peyTransactionId
-          ? `/payment/${order.peyTransactionId}`
-          : null
+        const href = `/operation-success/${order.id}`
         const paidLabel = formatPaidAt(order.paidAt)
         const body = (
           <>

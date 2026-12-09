@@ -6,7 +6,9 @@ import { isKitchenStatus, KITCHEN_STATUSES } from "~/lib/kitchen"
 import { DEFAULT_PAYOUT } from "~/lib/payout"
 import {
   asExtras,
+  asMedia,
   asVariants,
+  firstImageUrl,
   lineTotalFromSelection,
   toCents,
 } from "~/lib/mix-pricing"
@@ -791,6 +793,141 @@ export const checkoutRouter = createTRPCRouter({
       }
 
       return order
+    }),
+
+  getOrderById: protectedProcedure
+    .input(z.object({ orderId: z.string().trim().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const order = await ctx.db.order.findUnique({
+        where: { id: input.orderId },
+        select: {
+          id: true,
+          status: true,
+          amount: true,
+          currency: true,
+          items: true,
+          numRef: true,
+          peyTransactionId: true,
+          paidAt: true,
+          kitchenStatus: true,
+          estimatedReadyAt: true,
+          storeName: true,
+          storeHandle: true,
+          storeSlug: true,
+          userId: true,
+          metadata: true,
+          store: { select: { ownerId: true, name: true, handle: true } },
+          user: { select: { username: true, phone: true } },
+        },
+      })
+
+      if (!order) {
+        return null
+      }
+
+      const isBuyer = order.userId === ctx.session.user.id
+      const isStoreOwner = order.store.ownerId === ctx.session.user.id
+      if (!isBuyer && !isStoreOwner) {
+        throw new TRPCError({ code: "FORBIDDEN" })
+      }
+
+      const phoneDigits = order.user.phone?.replace(/\D/g, "") ?? ""
+      const buyerLabel = order.user.username
+        ? `@${order.user.username}`
+        : phoneDigits.length > 0
+          ? phoneDigits
+          : "Comprador"
+
+      type TicketTx = {
+        peyTransactionId: string | null
+        numRef: string | null
+        payerLabel: string
+      }
+
+      const transactions: TicketTx[] = []
+      const shares = readSplitShares(order.metadata)
+      const roulette = readRoulette(order.metadata)
+
+      if (shares.length > 0) {
+        for (const share of shares) {
+          if (share.status !== "PAID") continue
+          transactions.push({
+            peyTransactionId: share.peyTransactionId,
+            numRef: order.numRef,
+            payerLabel: share.label,
+          })
+        }
+      } else if (roulette) {
+        const winner =
+          roulette.people.find((person) => person.key === roulette.winnerKey) ??
+          null
+        transactions.push({
+          peyTransactionId:
+            roulette.peyTransactionId ?? order.peyTransactionId,
+          numRef: order.numRef,
+          payerLabel: winner?.label ?? buyerLabel,
+        })
+      } else {
+        transactions.push({
+          peyTransactionId: order.peyTransactionId,
+          numRef: order.numRef,
+          payerLabel: buyerLabel,
+        })
+      }
+
+      const rawItems = z
+        .array(
+          z.object({
+            slug: z.string(),
+            name: z.string(),
+            price: z.string(),
+            quantity: z.number(),
+            variant: z.string().optional(),
+            extras: z.array(z.string()).optional(),
+          }),
+        )
+        .safeParse(order.items)
+      const baseItems = rawItems.success ? rawItems.data : []
+      const mixes =
+        baseItems.length > 0
+          ? await ctx.db.mix.findMany({
+              where: { slug: { in: baseItems.map((item) => item.slug) } },
+              select: { slug: true, image: true, media: true },
+            })
+          : []
+      const mixBySlug = new Map(mixes.map((mix) => [mix.slug, mix]))
+      const items = baseItems.map((item) => {
+        const mix = mixBySlug.get(item.slug)
+        const media = mix ? asMedia(mix.media) : []
+        const fromMix = mix?.image?.trim() ? mix.image : undefined
+        const image = fromMix ?? firstImageUrl(media) ?? ""
+        return {
+          slug: item.slug,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          variant: item.variant,
+          extras: item.extras,
+          image,
+        }
+      })
+
+      return {
+        id: order.id,
+        storeName: order.storeName || order.store.name,
+        storeHandle: order.storeHandle || order.store.handle,
+        storeSlug: order.storeSlug,
+        paidAt: order.paidAt,
+        amount: order.amount,
+        currency: order.currency,
+        kitchenStatus: order.kitchenStatus,
+        estimatedReadyAt: order.estimatedReadyAt,
+        numRef: order.numRef,
+        peyTransactionId: order.peyTransactionId,
+        status: order.status,
+        items,
+        transactions,
+      }
     }),
 
   getCodiQrTransactions: protectedProcedure

@@ -1,10 +1,10 @@
-import { PaymentSuccess } from "~/app/_components/payment-success"
+import { PaymentRedirect } from "~/app/_components/payment-redirect"
 
-export default async function PaymentSuccessPage({
+export default async function PaymentRedirectPage({
   params,
 }: {
   params: Promise<{ transactionId: string }>
 }) {
   const { transactionId } = await params
-  return <PaymentSuccess transactionId={transactionId} />
+  return <PaymentRedirect transactionId={transactionId} />
 }

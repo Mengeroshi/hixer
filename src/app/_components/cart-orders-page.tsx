@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import { ArrowLeft, Minus, Plus, Trash2 } from "lucide-react"
 
-import { PaymentSuccessBody } from "~/app/_components/payment-success"
+import { OperationSuccessBody } from "~/app/_components/operation-success"
 import { ProceedToPaySheet } from "~/app/_components/proceed-to-pay-sheet"
 import { formSectionClass } from "~/app/_components/start-shared"
 import { Button } from "~/components/ui/button"
@@ -188,13 +188,10 @@ export function CartOrdersPage({ signedIn }: { signedIn: boolean }) {
           className="mx-auto max-h-[90dvh] max-w-[430px] overflow-y-auto rounded-t-2xl border-x-2 p-0 shadow-shadow"
         >
           <SheetHeader className="border-border border-b-2 px-4 pt-4 pb-3">
-            <SheetTitle>Pedido</SheetTitle>
+            <SheetTitle>Operación Exitosa</SheetTitle>
           </SheetHeader>
           {receiptId ? (
-            <PaymentSuccessBody
-              transactionId={receiptId}
-              className="px-4 pb-6"
-            />
+            <OperationSuccessBody orderId={receiptId} className="px-4 pb-6" />
           ) : null}
         </SheetContent>
       </Sheet>
@@ -396,7 +393,7 @@ function OrdersList({
     estimatedReadyAt: Date | string | null
   }>
   now: number
-  onOpen: (peyTransactionId: string) => void
+  onOpen: (orderId: string) => void
 }) {
   if (orders.length === 0) {
     return (
@@ -409,18 +406,12 @@ function OrdersList({
   return (
     <ul className="space-y-3">
       {orders.map((order, index) => {
-        const disabled = !order.peyTransactionId
         return (
           <li key={order.id}>
             <button
               type="button"
-              disabled={disabled}
-              onClick={() => {
-                if (order.peyTransactionId) {
-                  onOpen(order.peyTransactionId)
-                }
-              }}
-              className={`flex w-full items-center gap-3 rounded-2xl border-2 border-border p-4 text-left shadow-shadow disabled:opacity-60 ${formSectionClass(index)}`}
+              onClick={() => onOpen(order.id)}
+              className={`flex w-full items-center gap-3 rounded-2xl border-2 border-border p-4 text-left shadow-shadow ${formSectionClass(index)}`}
             >
               <span
                 aria-hidden

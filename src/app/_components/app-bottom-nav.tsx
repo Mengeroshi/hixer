@@ -25,7 +25,8 @@ export function AppBottomNav() {
             (pathname === "/profile" || pathname.startsWith("/profile/"))) ||
           ("href" in item &&
             item.href === "/" &&
-            pathname.startsWith("/payment/"))
+            (pathname.startsWith("/payment/") ||
+              pathname.startsWith("/operation-success/")))
         const className = "grid h-14 place-items-center"
         const content = (
           <>

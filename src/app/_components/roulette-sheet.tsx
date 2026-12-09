@@ -190,10 +190,10 @@ export function RouletteSheet({
   useEffect(() => {
     if (!status.data || phase !== "waiting") return
     setSecondsLeft(status.data.secondsLeft)
-    if (status.data.status === "PAID" && status.data.peyTransactionId) {
+    if (status.data.status === "PAID" && orderId) {
       clearStoreCart(storeSlug)
       onOpenChange(false)
-      router.push(`/payment/${status.data.peyTransactionId}`)
+      router.push(`/operation-success/${orderId}`)
       return
     }
     if (status.data.status === "ERROR" || status.data.secondsLeft === 0) {
@@ -204,7 +204,7 @@ export function RouletteSheet({
       )
       setPhase("failed")
     }
-  }, [status.data, phase, router, storeSlug, onOpenChange])
+  }, [status.data, phase, router, storeSlug, onOpenChange, orderId])
 
   useEffect(() => {
     if (!open) {

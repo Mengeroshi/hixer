@@ -173,14 +173,11 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
   useEffect(() => {
     if (!splitStatus.data) return
     setShares(splitStatus.data.shares)
-    if (
-      splitStatus.data.status === "PAID" &&
-      splitStatus.data.initiatorTransactionId
-    ) {
+    if (splitStatus.data.status === "PAID" && orderId) {
       clearStoreCart(storeSlug)
-      router.push(`/payment/${splitStatus.data.initiatorTransactionId}`)
+      router.push(`/operation-success/${orderId}`)
     }
-  }, [splitStatus.data, router, storeSlug])
+  }, [splitStatus.data, router, storeSlug, orderId])
 
   const retryShare = api.checkout.retrySplitShare.useMutation({
     onSuccess: (data) => {

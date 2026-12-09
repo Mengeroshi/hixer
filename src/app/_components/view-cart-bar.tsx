@@ -36,6 +36,7 @@ function hasBottomNav(pathname: string) {
     pathname === "/" ||
     pathname === "/profile" ||
     pathname.startsWith("/payment/") ||
+    pathname.startsWith("/operation-success/") ||
     /^\/stores\/[^/]+$/.test(pathname)
   )
 }
@@ -64,6 +65,7 @@ function shouldHideBar(pathname: string) {
     pathname === "/cart" ||
     pathname === "/login" ||
     pathname.startsWith("/payment/") ||
+    pathname.startsWith("/operation-success/") ||
     pathname.startsWith("/split/") ||
     (pathname.startsWith("/stores/") && pathname.endsWith("/cart")) ||
     onForm
