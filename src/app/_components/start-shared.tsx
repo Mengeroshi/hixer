@@ -129,7 +129,7 @@ export function CornerActions({
   confirmDisabled?: boolean;
 }) {
   return (
-    <div className="mb-6 flex items-center justify-between">
+    <div className="sticky top-0 z-10 mb-6 flex items-center justify-between bg-surface-3 py-2">
       {onBack ? (
         <Button
           type="button"

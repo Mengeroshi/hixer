@@ -1,9 +1,8 @@
 "use client"
 
 import Image from "next/image"
-import Link from "next/link"
 import { useImperativeHandle, useState, type Ref } from "react"
-import { Minus, Pencil, Plus, Share2, X } from "lucide-react"
+import { Minus, Plus } from "lucide-react"
 
 import {
   formSectionClass,
@@ -41,12 +40,6 @@ import {
   type MixVariant,
 } from "~/lib/mix-pricing"
 
-const fabClass =
-  "grid size-12 place-items-center rounded-full border-2 border-border bg-surface-4 shadow-shadow transition-transform"
-
-const actionClass =
-  "grid size-11 place-items-center rounded-full border-2 border-border bg-surface-5 shadow-shadow"
-
 const optionToggleClass =
   "bg-surface-5! text-foreground shadow-shadow transition-all data-pressed:translate-x-boxShadowX data-pressed:translate-y-boxShadowY data-pressed:bg-surface-2! data-pressed:text-foreground data-pressed:shadow-none aria-pressed:translate-x-boxShadowX aria-pressed:translate-y-boxShadowY aria-pressed:bg-surface-2! aria-pressed:text-foreground aria-pressed:shadow-none"
 
@@ -63,7 +56,6 @@ export function MixActions({
   price,
   image,
   available,
-  canEdit,
   variants,
   extras,
   store,
@@ -74,7 +66,6 @@ export function MixActions({
   price: string
   image: string
   available: boolean
-  canEdit: boolean
   variants: MixVariant[]
   extras: MixExtra[]
   store: {
@@ -92,7 +83,6 @@ export function MixActions({
   if (hasExtras) steps.push("extras")
   if (hasOptions) steps.push("quantity")
 
-  const [fabOpen, setFabOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [removeOpen, setRemoveOpen] = useState(false)
   const [stepIndex, setStepIndex] = useState(0)
@@ -143,25 +133,10 @@ export function MixActions({
       return
     }
     resetSheet(opts)
-    setFabOpen(false)
     setCartOpen(true)
   }
 
   useImperativeHandle(ref, () => ({ openOptions }))
-
-  async function handleShare() {
-    const url = window.location.href
-    setFabOpen(false)
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: name, text: name, url })
-        return
-      }
-      await navigator.clipboard.writeText(url)
-    } catch {
-      // user cancelled share
-    }
-  }
 
   function addLine(qty: number, variant?: string, extraNames?: string[]) {
     if (!available) {
@@ -267,41 +242,6 @@ export function MixActions({
 
   return (
     <>
-      <div className="absolute right-4 bottom-24 z-10 flex flex-col items-center gap-3">
-        {fabOpen ? (
-          <div className="flex flex-col items-center gap-3">
-            <button
-              type="button"
-              aria-label="Share mix"
-              onClick={() => void handleShare()}
-              className={actionClass}
-            >
-              <Share2 className="size-5" />
-            </button>
-            {canEdit ? (
-              <Link
-                href={`/mixes/${slug}/edit`}
-                aria-label="Edit mix"
-                className={actionClass}
-                onClick={() => setFabOpen(false)}
-              >
-                <Pencil className="size-5" />
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
-
-        <button
-          type="button"
-          aria-label={fabOpen ? "Close actions" : "Open actions"}
-          aria-expanded={fabOpen}
-          onClick={() => setFabOpen((value) => !value)}
-          className={fabClass}
-        >
-          {fabOpen ? <X className="size-5" /> : <Plus className="size-5" />}
-        </button>
-      </div>
-
       {available ? (
         <div className="border-border bg-surface-2 absolute inset-x-0 bottom-0 z-10 border-t-2 px-4 py-3">
           <Button type="button" className="w-full" onClick={handleCta}>

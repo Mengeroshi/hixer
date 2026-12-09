@@ -96,8 +96,10 @@ The mix page stays public. `mix.like` and checkout stay `protectedProcedure`. Ed
 - Holo is the npm package `react-holo-card-effect`, an allowed exception to the usual no-new-dependency rule because the product called for that effect.
 - Options mean variants or extras. Quantity-only is not an option sheet when neither exists.
 - Accordion on this view page covers ingredients, preparation, tags, variants, and extras. Create/edit stay on `specs/005-add-mix.md`.
-- The FAB stack’s cart entry becomes the fixed bottom CTA. Like moves onto the card face.
+- Fixed bottom CTA only (no FAB). Like stays on the card face.
 - Feed cards and `/stores/[slug]` stay ordinary lists. This spec is the mix page only.
+- Edit (pencil) and Share sit on the reel corners; Edit only when `canManageMix`.
+- Back uses in-app history (referrer), else `/`.
 
 ## ❓ Open questions
 
@@ -110,3 +112,5 @@ None.
 - Description sits under the title, before the price.
 - Accordion order ends with Variantes, then Extras; extras chips are `w-fit`.
 - Exclusivo badge copy is "hixy exclusive" with `.mix-holo-badge` sparkle glow.
+- Removed the + FAB; Share and Edit moved onto the reel.
+- Back no longer hard-links to `/profile`.
