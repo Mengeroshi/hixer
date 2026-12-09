@@ -44,15 +44,11 @@ function hasMixAddCta(pathname: string) {
   return /^\/mixes\/[^/]+$/.test(pathname)
 }
 
-function hasSplitPayCta(pathname: string) {
-  return pathname.startsWith("/split/")
-}
-
 function barBottomClass(pathname: string) {
   if (hasBottomNav(pathname)) {
     return "bottom-28"
   }
-  if (hasMixAddCta(pathname) || hasSplitPayCta(pathname)) {
+  if (hasMixAddCta(pathname)) {
     return "bottom-24"
   }
   return "bottom-4"
@@ -68,6 +64,7 @@ function shouldHideBar(pathname: string) {
     pathname === "/cart" ||
     pathname === "/login" ||
     pathname.startsWith("/payment/") ||
+    pathname.startsWith("/split/") ||
     (pathname.startsWith("/stores/") && pathname.endsWith("/cart")) ||
     onForm
   )

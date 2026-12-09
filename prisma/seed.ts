@@ -1,6 +1,7 @@
 import { hash } from "bcryptjs"
 import { PrismaClient } from "../generated/prisma/index.js"
 import { recipes, shop } from "../src/data/afterglow.ts"
+import { DEFAULT_PAYOUT } from "../src/lib/payout.ts"
 
 const db = new PrismaClient()
 
@@ -13,10 +14,7 @@ function slugify(name: string) {
   return base || "mix"
 }
 
-const defaultPayout = {
-  payoutName: "Ramón Orraca",
-  payoutClabe: "012180015826225713",
-} as const
+const defaultPayout = DEFAULT_PAYOUT
 
 const stores = [
   {
