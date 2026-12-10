@@ -425,9 +425,11 @@ function OrdersList({
                   {kitchenStatusLabel(order.kitchenStatus)}
                 </span>
               </span>
-              <span className="shrink-0 text-sm font-heading">
-                {formatReadyCountdown(order.estimatedReadyAt, now)}
-              </span>
+              {order.kitchenStatus === "READY" ? null : (
+                <span className="shrink-0 text-sm font-heading">
+                  {formatReadyCountdown(order.estimatedReadyAt, now)}
+                </span>
+              )}
             </button>
           </li>
         )

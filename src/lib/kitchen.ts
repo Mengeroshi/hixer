@@ -1,4 +1,16 @@
-export const KITCHEN_STATUSES = ["RECEIVED", "PREPARING", "READY"] as const
+export const KITCHEN_STATUSES = [
+  "RECEIVED",
+  "PREPARING",
+  "READY",
+  "DELIVERED",
+] as const
+
+/** Still in the kitchen / buyer “en curso” surface. */
+export const OPEN_KITCHEN_STATUSES = [
+  "RECEIVED",
+  "PREPARING",
+  "READY",
+] as const
 
 export type KitchenStatus = (typeof KITCHEN_STATUSES)[number]
 
@@ -17,8 +29,26 @@ export function kitchenStatusLabel(status: string | null | undefined) {
       return "en preparación"
     case "READY":
       return "Listo"
+    case "DELIVERED":
+      return "orden entregada"
     default:
       return "orden recibida"
+  }
+}
+
+/** Store kitchen queue labels. */
+export function storeKitchenLabel(status: string | null | undefined) {
+  switch (status) {
+    case "RECEIVED":
+      return "Por atender"
+    case "PREPARING":
+      return "En preparación"
+    case "READY":
+      return "orden lista"
+    case "DELIVERED":
+      return "orden entregada"
+    default:
+      return "Por atender"
   }
 }
 
@@ -27,6 +57,22 @@ export function kitchenPulseClass(status: string | null | undefined) {
     return "animate-pulse bg-emerald-300!"
   }
   if (status === "PREPARING") {
+    return "animate-pulse bg-amber-300!"
+  }
+  return "bg-surface-2!"
+}
+
+/** Red if any RECEIVED; yellow if every row is PREPARING. */
+export function storeQueuePulseClass(
+  statuses: Array<string | null | undefined>,
+) {
+  if (statuses.some((status) => status === "RECEIVED")) {
+    return "animate-pulse bg-red-400!"
+  }
+  if (
+    statuses.length > 0 &&
+    statuses.every((status) => status === "PREPARING")
+  ) {
     return "animate-pulse bg-amber-300!"
   }
   return "bg-surface-2!"

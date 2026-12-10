@@ -91,6 +91,7 @@ type CartLine = {
   name: string
   price: string
   quantity: number
+  image?: string
   variant?: string
   extras?: string[]
 }

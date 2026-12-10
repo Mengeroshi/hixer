@@ -2,7 +2,11 @@ import { TRPCError } from "@trpc/server"
 import { z } from "zod"
 
 import { parsePrice } from "~/lib/cart"
-import { isKitchenStatus, KITCHEN_STATUSES } from "~/lib/kitchen"
+import {
+  isKitchenStatus,
+  KITCHEN_STATUSES,
+  OPEN_KITCHEN_STATUSES,
+} from "~/lib/kitchen"
 import { DEFAULT_PAYOUT } from "~/lib/payout"
 import {
   asExtras,
@@ -109,6 +113,7 @@ const cartItemSchema = z.object({
   name: z.string().trim().min(1),
   price: z.string().trim().min(1),
   quantity: z.number().int().positive().max(99),
+  image: z.string().optional(),
   variant: z.string().trim().min(1).optional(),
   extras: z.array(z.string().trim().min(1)).optional(),
 })
@@ -672,7 +677,7 @@ export const checkoutRouter = createTRPCRouter({
       where: {
         userId: ctx.session.user.id,
         status: "PAID",
-        kitchenStatus: { in: [...KITCHEN_STATUSES] },
+        kitchenStatus: { in: [...OPEN_KITCHEN_STATUSES] },
       },
       orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
       select: {
@@ -687,6 +692,79 @@ export const checkoutRouter = createTRPCRouter({
       },
     })
     return rows
+  }),
+
+  kitchenQueue: protectedProcedure.query(async ({ ctx }) => {
+    if (!ctx.session.user.isStore) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Solo la tienda puede ver la cocina.",
+      })
+    }
+
+    const store = await ctx.db.store.findUnique({
+      where: { ownerId: ctx.session.user.id },
+      select: { id: true },
+    })
+    if (!store) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Solo la tienda puede ver la cocina.",
+      })
+    }
+
+    const rows = await ctx.db.order.findMany({
+      where: {
+        storeId: store.id,
+        status: "PAID",
+        kitchenStatus: { in: [...KITCHEN_STATUSES] },
+      },
+      orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        amount: true,
+        kitchenStatus: true,
+        estimatedReadyAt: true,
+        paidAt: true,
+        items: true,
+        user: { select: { name: true, username: true } },
+      },
+    })
+
+    const itemSchema = z.object({
+      slug: z.string(),
+      name: z.string(),
+      price: z.string(),
+      quantity: z.number(),
+      image: z.string().optional(),
+      variant: z.string().optional(),
+      extras: z.array(z.string()).optional(),
+    })
+
+    return rows.map((row) => {
+      const parsed = z.array(itemSchema).safeParse(row.items)
+      const items = parsed.success
+        ? parsed.data.map((item) => ({
+            ...item,
+            image: item.image ?? "",
+          }))
+        : []
+      const name = row.user.name?.trim()
+      const handle = row.user.username?.trim()
+      const buyerName =
+        (name && name.length > 0 ? name : null) ??
+        (handle && handle.length > 0 ? `@${handle}` : null) ??
+        "Customer"
+      return {
+        id: row.id,
+        buyerName,
+        amount: row.amount,
+        kitchenStatus: row.kitchenStatus ?? "RECEIVED",
+        estimatedReadyAt: row.estimatedReadyAt,
+        paidAt: row.paidAt,
+        items,
+      }
+    })
   }),
 
   updateKitchen: protectedProcedure
@@ -736,6 +814,37 @@ export const checkoutRouter = createTRPCRouter({
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No se pudo actualizar el pedido.",
+        })
+      }
+
+      const currentStatus = order.kitchenStatus ?? "RECEIVED"
+
+      if (input.kitchenStatus === "READY" && currentStatus === "RECEIVED") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Pasa el pedido a preparación primero.",
+        })
+      }
+
+      if (
+        input.kitchenStatus === "DELIVERED" &&
+        currentStatus !== "READY" &&
+        currentStatus !== "DELIVERED"
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Marca el pedido como listo primero.",
+        })
+      }
+
+      if (
+        input.kitchenStatus === "PREPARING" &&
+        (input.estimatedReadyAt === undefined ||
+          input.estimatedReadyAt === null)
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elige el tiempo aproximado.",
         })
       }
 

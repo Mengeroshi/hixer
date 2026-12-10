@@ -5,6 +5,7 @@ export type OrderCartItem = {
   name: string
   price: string
   quantity: number
+  image?: string
   variant?: string
   extras?: string[]
 }
