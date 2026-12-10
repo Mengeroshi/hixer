@@ -10,8 +10,8 @@ A shopper taps "Proceder al pago" and gets a bottom Sheet titled "Proceder al Pa
 flowchart TD
   A["Proceder al pago"] --> B[Sheet: amount]
   B --> C{QR or push}
-  C -->|QR| D[createCodiQr + Order PENDING]
-  C -->|push| E[createCodiPush + Order PENDING]
+  C -->|QR| D[createCodiQr + reuse or create PENDING Order]
+  C -->|push| E[createCodiPush + reuse or create PENDING Order]
   D --> F{Pey status}
   E --> F
   F -->|PAID| G["/payment/transactionId"]
@@ -101,6 +101,7 @@ Checkout mutations stay `protectedProcedure`. A signed-out "Proceder al pago" go
 - [ ] A paid QR or push lands on `/payment/{transactionId}`.
 - [ ] While waiting, the Sheet shows a subtle "Pendiente" badge; on abandon the order becomes `REJECTED`.
 - [ ] Payment link and Dividir la cuenta are not in the Sheet.
+- [x] A second QR, push, or payment-link attempt for the same shopper, store, and amount updates the existing PENDING Order instead of creating another.
 
 ## 🧭 Decisions
 
@@ -110,6 +111,7 @@ Checkout mutations stay `protectedProcedure`. A signed-out "Proceder al pago" go
 - `/cart` opens this Sheet rather than only deep-linking to the store cart for pay (`specs/008-cart-orders.md` pay entry).
 - Amounts stay MXN pesos; Pey only through `src/server/pey.ts`.
 - Signed-in push hides the phone input; the account number from `user.me` is enough.
+- Failed or still-PENDING pay attempts are the same checkout operation: reuse the open PENDING row; do not treat each QR/push/link as a new Order.
 
 ## ❓ Open questions
 
@@ -119,3 +121,4 @@ None.
 
 - Extracted one shared `ProceedToPaySheet` used by `/cart` and the store cart page.
 - Push no longer shows an editable phone field when the shopper is signed in; it sends to `user.me` and surfaces the number in the subtitle.
+- `createPendingOrder` reuses one PENDING Order for the same shopper + store + amount on QR/push/link retries (no split/roulette metadata). A new payable updates that row instead of stacking unpaid Orders.

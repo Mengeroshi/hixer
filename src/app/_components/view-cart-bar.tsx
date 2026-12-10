@@ -80,7 +80,8 @@ export function ViewCartBar({ signedIn = false }: { signedIn?: boolean }) {
   const activeOrders = api.checkout.activeOrders.useQuery(undefined, {
     enabled: signedIn,
     retry: false,
-    refetchInterval: signedIn ? 15_000 : false,
+    refetchInterval: signedIn ? 30_000 : false,
+    refetchIntervalInBackground: false,
   })
 
   useEffect(() => {

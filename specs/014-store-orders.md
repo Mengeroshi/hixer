@@ -139,3 +139,4 @@ None.
 
 - Third tab Orden lista; `DELIVERED` status and CTA; product-count badge on delivered cards.
 - Store bar always on; buyer countdown hidden at READY; live bar clears at DELIVERED.
+- Kitchen / cart / success live polls use 30s and `refetchIntervalInBackground: false`. Prisma caps Neon pool (`connection_limit`, `pool_timeout`, `pgbouncer` on pooler hosts).
