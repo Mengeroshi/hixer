@@ -17,14 +17,8 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { Empty, EmptyTitle } from "~/components/ui/empty"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { formatMoney } from "~/lib/cart"
-import {
-  formatReadyCountdown,
-  kitchenStatusLabel,
-  KITCHEN_STATUSES,
-  type KitchenStatus,
-} from "~/lib/kitchen"
+import { kitchenStatusLabel } from "~/lib/kitchen"
 import { signOutAction } from "~/server/auth/actions"
 import { api } from "~/trpc/react"
 
@@ -80,11 +74,6 @@ type HistoryRow = {
   title: string
   subtitle: string
 }
-
-const optionToggleClass =
-  "bg-surface-5! text-foreground shadow-shadow data-pressed:translate-x-boxShadowX data-pressed:translate-y-boxShadowY data-pressed:bg-surface-2! data-pressed:shadow-none aria-pressed:translate-x-boxShadowX aria-pressed:translate-y-boxShadowY aria-pressed:bg-surface-2! aria-pressed:shadow-none"
-
-const readyMinutes = [15, 30, 45, 60] as const
 
 function asOrderItems(value: unknown): OrderItem[] {
   if (!Array.isArray(value)) {
@@ -186,92 +175,7 @@ function MixGrid({ mixes, empty }: { mixes: MixTile[]; empty: string }) {
   )
 }
 
-function SaleKitchenControls({ order }: { order: HistoryRow }) {
-  const utils = api.useUtils()
-  const updateKitchen = api.checkout.updateKitchen.useMutation({
-    onSuccess() {
-      void utils.checkout.mySales.invalidate()
-      void utils.checkout.activeOrders.invalidate()
-    },
-    onError(error) {
-      notify("error", error.message)
-    },
-  })
-
-  if (order.status !== "PAID") {
-    return null
-  }
-
-  const statusValue =
-    order.kitchenStatus &&
-    (KITCHEN_STATUSES as readonly string[]).includes(order.kitchenStatus)
-      ? order.kitchenStatus
-      : "RECEIVED"
-
-  return (
-    <div
-      className="mt-3 space-y-3 border-t-2 border-border pt-3"
-      onClick={(event) => event.preventDefault()}
-      onKeyDown={(event) => event.stopPropagation()}
-    >
-      <p className="text-xs text-foreground/70">
-        Cocina · {formatReadyCountdown(order.estimatedReadyAt)}
-      </p>
-      <ToggleGroup
-        value={[statusValue]}
-        onValueChange={(next) => {
-          const value = next[0]
-          if (!value || value === statusValue) {
-            return
-          }
-          updateKitchen.mutate({
-            orderId: order.id,
-            kitchenStatus: value as KitchenStatus,
-          })
-        }}
-        className="flex w-full flex-wrap gap-2"
-      >
-        {KITCHEN_STATUSES.map((status) => (
-          <ToggleGroupItem
-            key={status}
-            value={status}
-            className={`h-auto px-3 py-2 text-xs ${optionToggleClass}`}
-          >
-            {kitchenStatusLabel(status)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <div className="flex flex-wrap gap-2">
-        {readyMinutes.map((minutes) => (
-          <Button
-            key={minutes}
-            type="button"
-            size="sm"
-            variant="neutral"
-            className="bg-surface-5!"
-            disabled={updateKitchen.isPending}
-            onClick={() => {
-              updateKitchen.mutate({
-                orderId: order.id,
-                estimatedReadyAt: new Date(Date.now() + minutes * 60_000),
-              })
-            }}
-          >
-            +{minutes}m
-          </Button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function HistoryList({
-  rows,
-  kitchenControls = false,
-}: {
-  rows: HistoryRow[]
-  kitchenControls?: boolean
-}) {
+function HistoryList({ rows }: { rows: HistoryRow[] }) {
   return (
     <ul className="space-y-3">
       {rows.map((order) => {
@@ -312,32 +216,17 @@ function HistoryList({
               {paidLabel}
               {!paidLabel && order.numRef ? `Ref ${order.numRef}` : null}
             </p>
-            {kitchenControls ? <SaleKitchenControls order={order} /> : null}
           </>
         )
 
         return (
           <li key={order.id}>
-            {href && !kitchenControls ? (
-              <Link
-                href={href}
-                className="block rounded-2xl border-2 border-border bg-surface-5 p-4 shadow-shadow"
-              >
-                {body}
-              </Link>
-            ) : (
-              <div className="rounded-2xl border-2 border-border bg-surface-5 p-4 shadow-shadow">
-                {body}
-                {href && kitchenControls ? (
-                  <Link
-                    href={href}
-                    className="mt-3 inline-flex text-xs font-heading underline"
-                  >
-                    Ver recibo
-                  </Link>
-                ) : null}
-              </div>
-            )}
+            <Link
+              href={href}
+              className="block rounded-2xl border-2 border-border bg-surface-5 p-4 shadow-shadow"
+            >
+              {body}
+            </Link>
           </li>
         )
       })}
@@ -606,10 +495,7 @@ export function StoreProfile({
                 ) : null}
                 {historyQuery.data && historyQuery.data.length > 0 ? (
                   <div className="mt-3">
-                    <HistoryList
-                      rows={historyRows}
-                      kitchenControls={sales}
-                    />
+                    <HistoryList rows={historyRows} />
                   </div>
                 ) : null}
               </TabsContent>

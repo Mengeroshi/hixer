@@ -5,6 +5,7 @@ import { Geist } from "next/font/google";
 import { cookies } from "next/headers";
 
 import { CartAccountSync } from "~/app/_components/cart-account-sync";
+import { StoreOrdersBar } from "~/app/_components/store-orders-bar";
 import { ViewCartBar } from "~/app/_components/view-cart-bar";
 import { Toaster } from "~/components/ui/toast";
 import { auth } from "~/server/auth";
@@ -34,7 +35,11 @@ export default async function RootLayout({
         <TRPCReactProvider>
           <CartAccountSync signedIn={Boolean(session?.user)} />
           {children}
-          <ViewCartBar signedIn={Boolean(session?.user)} />
+          {session?.user?.isStore ? (
+            <StoreOrdersBar />
+          ) : (
+            <ViewCartBar signedIn={Boolean(session?.user)} />
+          )}
           <Toaster />
         </TRPCReactProvider>
       </body>

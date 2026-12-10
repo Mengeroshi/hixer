@@ -33,6 +33,7 @@ function orderItemsFromCart(items: CartItem[]) {
     name: item.name,
     price: item.price,
     quantity: item.quantity,
+    image: item.image || undefined,
     variant: item.variant,
     extras: item.extras,
   }))

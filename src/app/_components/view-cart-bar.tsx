@@ -119,10 +119,14 @@ export function ViewCartBar({ signedIn = false }: { signedIn?: boolean }) {
             <span className="shrink-0 truncate">
               {kitchenStatusLabel(activeOrder.kitchenStatus)}
             </span>
-            <span aria-hidden>·</span>
-            <span className="shrink-0">
-              {formatReadyCountdown(activeOrder.estimatedReadyAt, now)}
-            </span>
+            {activeOrder.kitchenStatus === "READY" ? null : (
+              <>
+                <span aria-hidden>·</span>
+                <span className="shrink-0">
+                  {formatReadyCountdown(activeOrder.estimatedReadyAt, now)}
+                </span>
+              </>
+            )}
           </Link>
         </div>
       </div>
