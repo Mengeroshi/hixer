@@ -74,7 +74,8 @@ export function CartOrdersPage({ signedIn }: { signedIn: boolean }) {
 
   const activeOrders = api.checkout.activeOrders.useQuery(undefined, {
     enabled: signedIn,
-    refetchInterval: signedIn ? 15_000 : false,
+    refetchInterval: signedIn ? 30_000 : false,
+    refetchIntervalInBackground: false,
   })
 
   useEffect(() => {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 
+import { useHasMounted } from "~/app/_components/start-shared"
 import {
   activateAccountCartBackend,
   activateGuestCartBackend,
@@ -13,6 +14,7 @@ import {
 import { api } from "~/trpc/react"
 
 export function CartAccountSync({ signedIn }: { signedIn: boolean }) {
+  const mounted = useHasMounted()
   const hydrated = useRef(false)
   const replace = api.cart.replace.useMutation()
   const mergeGuest = api.cart.mergeGuest.useMutation()
@@ -22,7 +24,7 @@ export function CartAccountSync({ signedIn }: { signedIn: boolean }) {
   }
 
   const accountCart = api.cart.get.useQuery(undefined, {
-    enabled: signedIn,
+    enabled: mounted && signedIn,
     retry: false,
   })
 

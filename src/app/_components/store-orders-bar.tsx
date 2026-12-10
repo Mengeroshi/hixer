@@ -46,7 +46,8 @@ export function StoreOrdersBar() {
   const pathname = usePathname()
   const queue = api.checkout.kitchenQueue.useQuery(undefined, {
     retry: false,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   })
 
   if (shouldHideBar(pathname)) {

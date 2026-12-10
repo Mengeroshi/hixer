@@ -122,24 +122,61 @@ export async function createPendingOrder(
     metadata?: Prisma.InputJsonValue
   },
 ) {
+  const status = input.status ?? "PENDING"
+  const data = {
+    storeSlug: input.store.slug,
+    storeName: input.store.name,
+    storeHandle: input.store.handle,
+    amount: input.amount,
+    amountBase: input.amount,
+    currency: input.currency ?? "MXN",
+    numRef: input.numRef,
+    description: input.description,
+    items: input.items as Prisma.InputJsonValue,
+    payableType: input.payableType,
+    payableId: input.payableId,
+    peyTransactionId: input.peyTransactionId,
+    status,
+    metadata: input.metadata,
+  }
+
+  // One open checkout per shopper+store+amount. Retries (new QR / push / link)
+  // update the same PENDING row instead of stacking unpaid rows.
+  if (status === "PENDING" && input.metadata == null) {
+    const candidates = await db.order.findMany({
+      where: {
+        userId: input.userId,
+        storeId: input.store.id,
+        status: "PENDING",
+        amount: input.amount,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      select: { id: true, metadata: true },
+    })
+    const existing = candidates.find((row) => {
+      if (row.metadata == null) {
+        return true
+      }
+      if (typeof row.metadata !== "object" || Array.isArray(row.metadata)) {
+        return false
+      }
+      const meta = row.metadata as Record<string, unknown>
+      return !("split" in meta) && !("roulette" in meta)
+    })
+    if (existing) {
+      return db.order.update({
+        where: { id: existing.id },
+        data,
+      })
+    }
+  }
+
   return db.order.create({
     data: {
       userId: input.userId,
       storeId: input.store.id,
-      storeSlug: input.store.slug,
-      storeName: input.store.name,
-      storeHandle: input.store.handle,
-      amount: input.amount,
-      amountBase: input.amount,
-      currency: input.currency ?? "MXN",
-      numRef: input.numRef,
-      description: input.description,
-      items: input.items,
-      payableType: input.payableType,
-      payableId: input.payableId,
-      peyTransactionId: input.peyTransactionId,
-      status: input.status ?? "PENDING",
-      metadata: input.metadata,
+      ...data,
     },
   })
 }

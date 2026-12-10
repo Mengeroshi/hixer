@@ -106,7 +106,8 @@ export function OperationSuccessBody({
   const orderQuery = api.checkout.getOrderById.useQuery(
     { orderId },
     {
-      refetchInterval: 15_000,
+      refetchInterval: 30_000,
+      refetchIntervalInBackground: false,
     },
   )
 

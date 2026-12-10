@@ -88,7 +88,7 @@ Missing mix throws `NOT_FOUND` with `Mix not found`. A signed-out call is `UNAUT
 ]
 ```
 
-`checkout.mySales` is `protectedProcedure`. No input. Orders whose store owner is the caller, newest `paidAt` then `createdAt`. A caller with no store gets `[]`.
+`checkout.mySales` is `protectedProcedure`. No input. **PAID** orders whose store owner is the caller, newest `paidAt` then `createdAt`. PENDING and REJECTED stay out of Historial. A caller with no store gets `[]`.
 
 ```json
 [
@@ -110,7 +110,7 @@ Missing mix throws `NOT_FOUND` with `Mix not found`. A signed-out call is `UNAUT
 
 `buyerName` is the buyer’s `User.name`, or `Customer` when the name is empty. Do not return the buyer’s email. The failure string on the profile is `Could not load sales`.
 
-`checkout.myOrders` stays the purchase list. Its failure string stays `Could not load orders`.
+`checkout.myOrders` stays the purchase list and returns only `status: "PAID"`. Its failure string stays `Could not load orders`.
 
 `store.bySlug` and `store.mine` include `image` from `owner.image`.
 
@@ -153,7 +153,7 @@ On the owner profile, `tabs` with visible labels `Mixes`, `Likes`, and `Historia
 
 - Mixes uses the grid already on the screen. Each tile with a description links to `/mixes/{slug}`. Empty: `empty` with `No mixes yet`.
 - Likes calls `mix.liked` when that tab is open. Same grid. Empty: `No likes yet`. Error: `Could not load likes` plus the procedure message.
-- Historial calls `checkout.myOrders` when `user.isStore` is not true, and `checkout.mySales` when it is. The heading is `Compras realizadas` or `Ventas realizadas`. A purchase row stays the current order card, with the store name, and links to `/payment/{peyTransactionId}` when that id exists. A sale row uses the same card with `buyerName` instead of the store name. Empty: `No orders yet` or `No sales yet`. Loading: `Loading orders…` or `Loading sales…`.
+- Historial calls `checkout.myOrders` when `user.isStore` is not true, and `checkout.mySales` when it is. Both return only `status: "PAID"`. The heading is `Compras realizadas` or `Ventas realizadas`. A purchase row stays the current order card, with the store name, and links to `/payment/{peyTransactionId}` when that id exists. A sale row uses the same card with `buyerName` instead of the store name. Empty: `No orders yet` or `No sales yet`. Loading: `Loading orders…` or `Loading sales…`.
 
 `AppBottomNav` stays. Its Add button stays unwired.
 
@@ -195,6 +195,7 @@ On the mix page, `src/app/mixes/[slug]/page.tsx` passes `liked` from `mix.bySlug
 - [x] A signed-in person likes a mix, sees the heart pressed, sees that mix under Likes, and a second tap removes it.
 - [x] A signed-out person on a mix is sent to login by the heart, and `/stores/[slug]` shows that store’s mixes without Likes or Historial.
 - [x] An empty list shows its empty line. A failed likes or sales load shows its error line.
+- [x] Historial lists only PAID purchases or sales; PENDING and REJECTED do not appear.
 - [x] An explorer’s header shows `@` + `User.username`. A store header shows `store.handle`.
 - [x] Missing profile photos use Blobatar with the `/start` params on profile, feed, and mix detail.
 
@@ -202,7 +203,7 @@ On the mix page, `src/app/mixes/[slug]/page.tsx` passes `liked` from `mix.bySlug
 
 - `/profile` is the owner screen. `/stores/[slug]` stays the public store. Both already render `StoreProfile`, so `own` splits the sections. Saved and the orders list leave the public store. History lives on the profile.
 - On `/profile`, an explorer’s header title is `User.username` (with `@`). A store account’s title is `store.handle`. The name is `store.name`. The description is `store.bio`. The placeholder store from `ensureOwnedStore` is not rewritten when an explorer saves `/start`. Edit profile opens the existing `/start` form. This spec does not add a bio field to that form.
-- Historial follows `User.isStore`, not “has a store”. `ensureOwnedStore` creates a store for every account. Explorers see purchases via `checkout.myOrders`. Store accounts see sales via `checkout.mySales`, not their own purchases.
+- Historial follows `User.isStore`, not “has a store”. `ensureOwnedStore` creates a store for every account. Explorers see purchases via `checkout.myOrders`. Store accounts see sales via `checkout.mySales`, not their own purchases. Both lists are PAID-only so abandoned or still-open checkouts do not appear.
 - The like control toggles. One `Like` row per user and mix. The author may like their own mix.
 - The menu item is `Sign out` only. Submit the form outside the menu so Base UI does not warn about a nested button.
 - Follower and following counts stay as stored display values. There is no follow action.
@@ -218,3 +219,5 @@ None.
 ## Deltas
 
 - `/profile` Mixes for a store account uses `store.mixes` (by `storeId`), same as `/stores/[slug]`. `mix.mine` for `isStore` also lists by owned `storeId` so guest-authored lines on the store still show.
+- `checkout.myOrders` and `checkout.mySales` filter `status: "PAID"` so Historial never lists PENDING/REJECTED rows.
+- Profile tab queries wait for client mount (`useHasMounted`) before enabling.

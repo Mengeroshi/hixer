@@ -580,7 +580,7 @@ export const checkoutRouter = createTRPCRouter({
 
   myOrders: protectedProcedure.query(async ({ ctx }) => {
     return ctx.db.order.findMany({
-      where: { userId: ctx.session.user.id },
+      where: { userId: ctx.session.user.id, status: "PAID" },
       orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
       select: {
         id: true,
@@ -605,7 +605,10 @@ export const checkoutRouter = createTRPCRouter({
 
   mySales: protectedProcedure.query(async ({ ctx }) => {
     const rows = await ctx.db.order.findMany({
-      where: { store: { ownerId: ctx.session.user.id } },
+      where: {
+        store: { ownerId: ctx.session.user.id },
+        status: "PAID",
+      },
       orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
       select: {
         id: true,

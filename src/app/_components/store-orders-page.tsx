@@ -165,7 +165,8 @@ export function StoreOrdersPage() {
   const utils = api.useUtils()
   const now = useNow()
   const queue = api.checkout.kitchenQueue.useQuery(undefined, {
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   })
 
   const [tab, setTab] = useState<"received" | "preparing" | "ready">(

@@ -7,7 +7,7 @@ import { Plus, UserRound } from "lucide-react"
 
 import { AppBottomNav } from "~/app/_components/app-bottom-nav"
 import { ProfileAvatar } from "~/app/_components/profile-avatar"
-import { notify } from "~/app/_components/start-shared"
+import { notify, useHasMounted } from "~/app/_components/start-shared"
 import { Button, buttonVariants } from "~/components/ui/button"
 import {
   DropdownMenu,
@@ -248,17 +248,18 @@ export function StoreProfile({
   user: ProfileUser | null
   own?: boolean
 }) {
+  const mounted = useHasMounted()
   const [tab, setTab] = useState<ProfileTab>("mixes")
   const canManage = Boolean(user?.id && store.ownerId === user.id)
   const sales = user?.isStore === true
   const likesQuery = api.mix.liked.useQuery(undefined, {
-    enabled: own && tab === "likes",
+    enabled: mounted && own && tab === "likes",
   })
   const ordersQuery = api.checkout.myOrders.useQuery(undefined, {
-    enabled: own && tab === "history" && !sales,
+    enabled: mounted && own && tab === "history" && !sales,
   })
   const salesQuery = api.checkout.mySales.useQuery(undefined, {
-    enabled: own && tab === "history" && sales,
+    enabled: mounted && own && tab === "history" && sales,
   })
   const historyQuery = sales ? salesQuery : ordersQuery
 
