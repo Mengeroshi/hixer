@@ -19,7 +19,13 @@ export default async function ProfilePage() {
       select: { username: true, isStore: true },
     }),
   ])
-  const store = await api.store.bySlug({ slug: mine.slug })
+  const isStore = account?.isStore ?? session.user.isStore
+  const [store, mixes] = await Promise.all([
+    api.store.bySlug({ slug: mine.slug }),
+    // Store accounts: every mix on the owned store (incl. guest-authored).
+    // Explorers: mixes they authored for any store (payout stays with that store).
+    api.mix.mine(),
+  ])
   if (!store) {
     notFound()
   }
@@ -27,11 +33,11 @@ export default async function ProfilePage() {
   return (
     <StoreProfile
       store={store}
-      mixes={store.mixes}
+      mixes={isStore ? store.mixes : mixes}
       user={{
         ...session.user,
         username: account?.username ?? null,
-        isStore: account?.isStore ?? session.user.isStore,
+        isStore,
       }}
       own
     />

@@ -151,7 +151,7 @@ Under the header:
 
 On the owner profile, `tabs` with visible labels `Mixes`, `Likes`, and `Historial`. The selected tab looks pressed: `translate` into the shadow and `shadow-none`, same as a pressed button.
 
-- Mixes uses the grid already on the screen. Each tile with a description links to `/mixes/{slug}`. Empty: `empty` with `No mixes yet`.
+- Mixes uses the grid already on the screen. Store accounts get `store.mixes`. Explorers get `mix.mine` (authored mixes on any store). Each tile with a description links to `/mixes/{slug}`. Empty: `empty` with `No mixes yet`.
 - Likes calls `mix.liked` when that tab is open. Same grid. Empty: `No likes yet`. Error: `Could not load likes` plus the procedure message.
 - Historial calls `checkout.myOrders` when `user.isStore` is not true, and `checkout.mySales` when it is. Both return only `status: "PAID"`. The heading is `Compras realizadas` or `Ventas realizadas`. A purchase row stays the current order card, with the store name, and links to `/payment/{peyTransactionId}` when that id exists. A sale row uses the same card with `buyerName` instead of the store name. Empty: `No orders yet` or `No sales yet`. Loading: `Loading orders…` or `Loading sales…`.
 
@@ -198,6 +198,7 @@ On the mix page, `src/app/mixes/[slug]/page.tsx` passes `liked` from `mix.bySlug
 - [x] Historial lists only PAID purchases or sales; PENDING and REJECTED do not appear.
 - [x] An explorer’s header shows `@` + `User.username`. A store header shows `store.handle`.
 - [x] Missing profile photos use Blobatar with the `/start` params on profile, feed, and mix detail.
+- [x] An explorer’s Mixes tab lists mixes they authored for stores; a store account’s Mixes tab lists every mix on that store.
 
 ## 🧭 Decisions
 
@@ -219,5 +220,6 @@ None.
 ## Deltas
 
 - `/profile` Mixes for a store account uses `store.mixes` (by `storeId`), same as `/stores/[slug]`. `mix.mine` for `isStore` also lists by owned `storeId` so guest-authored lines on the store still show.
+- Explorer `/profile` Mixes uses `mix.mine` (`authorId`). Those mixes still live on the chosen store (`storeId`); checkout pays that store, not the author.
 - `checkout.myOrders` and `checkout.mySales` filter `status: "PAID"` so Historial never lists PENDING/REJECTED rows.
 - Profile tab queries wait for client mount (`useHasMounted`) before enabling.
