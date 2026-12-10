@@ -330,16 +330,32 @@ export const mixRouter = createTRPCRouter({
   }),
 
   mine: protectedProcedure.query(async ({ ctx }) => {
+    const select = {
+      slug: true,
+      name: true,
+      image: true,
+      house: true,
+      description: true,
+    } as const
+
+    if (ctx.session.user.isStore) {
+      const store = await ctx.db.store.findUnique({
+        where: { ownerId: ctx.session.user.id },
+        select: { id: true },
+      })
+      if (store) {
+        return ctx.db.mix.findMany({
+          where: { storeId: store.id },
+          orderBy: { position: "asc" },
+          select,
+        })
+      }
+    }
+
     return ctx.db.mix.findMany({
       where: { authorId: ctx.session.user.id },
       orderBy: { position: "asc" },
-      select: {
-        slug: true,
-        name: true,
-        image: true,
-        house: true,
-        description: true,
-      },
+      select,
     })
   }),
 
