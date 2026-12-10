@@ -24,12 +24,10 @@ export default async function ProfilePage() {
     notFound()
   }
 
-  const mixes = await api.mix.mine()
-
   return (
     <StoreProfile
       store={store}
-      mixes={mixes}
+      mixes={store.mixes}
       user={{
         ...session.user,
         username: account?.username ?? null,

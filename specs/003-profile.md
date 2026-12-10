@@ -214,3 +214,7 @@ On the mix page, `src/app/mixes/[slug]/page.tsx` passes `liked` from `mix.bySlug
 ## ❓ Open questions
 
 None.
+
+## Deltas
+
+- `/profile` Mixes for a store account uses `store.mixes` (by `storeId`), same as `/stores/[slug]`. `mix.mine` for `isStore` also lists by owned `storeId` so guest-authored lines on the store still show.
