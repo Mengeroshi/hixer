@@ -28,28 +28,49 @@ function slugify(name: string) {
   return base || "store";
 }
 
-function presentStore(row: {
-  id: string;
-  slug: string;
-  name: string;
-  handle: string;
-  bio: string;
-  followers: string;
-  following: number;
-  ownerId: string | null;
-  owner?: { image: string | null } | null;
-}) {
+function presentStore(
+  row: {
+    id: string;
+    slug: string;
+    name: string;
+    handle: string;
+    bio: string;
+    followers: string;
+    following: number;
+    ownerId: string | null;
+    owner?: { image: string | null } | null;
+  },
+  counts?: { followers: number; following: number },
+) {
   return {
     id: row.id,
     slug: row.slug,
     name: row.name,
     handle: row.handle,
     bio: row.bio,
-    followers: row.followers,
-    following: row.following,
+    followers: counts ? String(counts.followers) : row.followers,
+    following: counts ? counts.following : row.following,
     ownerId: row.ownerId,
     image: row.owner?.image ?? null,
   };
+}
+
+async function followCounts(
+  db: {
+    follow: {
+      count: (args: {
+        where: { storeId?: string; userId?: string };
+      }) => Promise<number>;
+    };
+  },
+  storeId: string,
+  ownerId: string | null,
+) {
+  const [followers, following] = await Promise.all([
+    db.follow.count({ where: { storeId } }),
+    ownerId ? db.follow.count({ where: { userId: ownerId } }) : Promise.resolve(0),
+  ]);
+  return { followers, following };
 }
 
 export const storeRouter = createTRPCRouter({
@@ -57,7 +78,7 @@ export const storeRouter = createTRPCRouter({
     const rows = await ctx.db.store.findMany({
       orderBy: { name: "asc" },
     });
-    return rows.map(presentStore);
+    return rows.map((row) => presentStore(row));
   }),
 
   listShops: publicProcedure.query(async ({ ctx }) => {
@@ -67,7 +88,7 @@ export const storeRouter = createTRPCRouter({
       },
       orderBy: { name: "asc" },
     });
-    return rows.map(presentStore);
+    return rows.map((row) => presentStore(row));
   }),
 
   bySlug: publicProcedure
@@ -94,9 +115,25 @@ export const storeRouter = createTRPCRouter({
         return null;
       }
 
+      const userId = ctx.session?.user?.id;
+      const [counts, followingStore] = await Promise.all([
+        followCounts(ctx.db, row.id, row.ownerId),
+        userId
+          ? ctx.db.follow
+              .findUnique({
+                where: {
+                  userId_storeId: { userId, storeId: row.id },
+                },
+                select: { id: true },
+              })
+              .then((row) => Boolean(row))
+          : Promise.resolve(false),
+      ]);
+
       return {
-        ...presentStore(row),
+        ...presentStore(row, counts),
         mixes: row.mixes,
+        followingStore,
       };
     }),
 
@@ -105,7 +142,11 @@ export const storeRouter = createTRPCRouter({
       where: { ownerId: ctx.session.user.id },
       include: { owner: { select: { image: true } } },
     });
-    return row ? presentStore(row) : null;
+    if (!row) {
+      return null;
+    }
+    const counts = await followCounts(ctx.db, row.id, row.ownerId);
+    return presentStore(row, counts);
   }),
 
   follow: protectedProcedure
@@ -146,7 +187,16 @@ export const storeRouter = createTRPCRouter({
         });
       }
 
-      return { following: true as const };
+      const [storeFollowers, viewerFollowing] = await Promise.all([
+        ctx.db.follow.count({ where: { storeId: store.id } }),
+        ctx.db.follow.count({ where: { userId: ctx.session.user.id } }),
+      ]);
+
+      return {
+        following: true as const,
+        storeFollowers,
+        viewerFollowing,
+      };
     }),
 
   unfollow: protectedProcedure
@@ -170,7 +220,16 @@ export const storeRouter = createTRPCRouter({
         },
       });
 
-      return { following: false as const };
+      const [storeFollowers, viewerFollowing] = await Promise.all([
+        ctx.db.follow.count({ where: { storeId: store.id } }),
+        ctx.db.follow.count({ where: { userId: ctx.session.user.id } }),
+      ]);
+
+      return {
+        following: false as const,
+        storeFollowers,
+        viewerFollowing,
+      };
     }),
 
   create: protectedProcedure

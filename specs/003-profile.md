@@ -200,6 +200,7 @@ On the mix page, `src/app/mixes/[slug]/page.tsx` passes `liked` from `mix.bySlug
 - [x] Missing profile photos use Blobatar with the `/start` params on profile, feed, and mix detail.
 - [x] An explorer’s Mixes tab lists mixes they authored for stores; a store account’s Mixes tab lists every mix on that store.
 - [x] A store profile avatar never shows the signed-in visitor’s photo; missing store photos use Blobatar.
+- [x] A visitor can Seguir / Siguiendo next to Share; Followers and Following update from live Follow counts.
 
 ## 🧭 Decisions
 
@@ -226,3 +227,5 @@ None.
 - `checkout.myOrders` and `checkout.mySales` filter `status: "PAID"` so Historial never lists PENDING/REJECTED rows.
 - Profile tab queries wait for client mount (`useHasMounted`) before enabling.
 - Store screens no longer fall back to the visitor’s `User.image` when `store.image` is missing.
+- Public store profile shows Seguir next to Share when the visitor is not the owner (`store.bySlug.followingStore`).
+- Followers / Following on profile are live Follow counts (not the seed display strings). Seguir becomes Siguiendo and can unfollow.

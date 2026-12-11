@@ -7,6 +7,7 @@ import { Plus, UserRound } from "lucide-react"
 
 import { AppBottomNav } from "~/app/_components/app-bottom-nav"
 import { ProfileAvatar } from "~/app/_components/profile-avatar"
+import { StoreFollowButton } from "~/app/_components/store-follow-button"
 import { notify, useHasMounted } from "~/app/_components/start-shared"
 import { Button, buttonVariants } from "~/components/ui/button"
 import {
@@ -40,6 +41,7 @@ type StoreInfo = {
   following: number
   ownerId: string | null
   image?: string | null
+  followingStore?: boolean
 }
 
 type ProfileUser = {
@@ -250,6 +252,10 @@ export function StoreProfile({
 }) {
   const mounted = useHasMounted()
   const [tab, setTab] = useState<ProfileTab>("mixes")
+  const [followers, setFollowers] = useState(store.followers)
+  const [followingStore, setFollowingStore] = useState(
+    store.followingStore === true,
+  )
   const canManage = Boolean(user?.id && store.ownerId === user.id)
   const sales = user?.isStore === true
   const likesQuery = api.mix.liked.useQuery(undefined, {
@@ -274,7 +280,7 @@ export function StoreProfile({
     explorerOwn && username ? username : store.handle
   const stats = [
     { label: "Mixes", value: String(mixes.length) },
-    { label: "Followers", value: store.followers },
+    { label: "Followers", value: followers },
     { label: "Following", value: String(store.following) },
   ]
 
@@ -426,7 +432,20 @@ export function StoreProfile({
               >
                 Edit profile
               </Link>
-            ) : null}
+            ) : (
+              <StoreFollowButton
+                storeSlug={store.slug}
+                following={followingStore}
+                signedIn={Boolean(user)}
+                callbackUrl={`/stores/${store.slug}`}
+                size="default"
+                className="h-11 flex-1 rounded-xl text-foreground"
+                onChange={(next) => {
+                  setFollowingStore(next.following)
+                  setFollowers(String(next.storeFollowers))
+                }}
+              />
+            )}
             <Button
               type="button"
               variant="noShadow"
