@@ -79,7 +79,7 @@ Cart stays `hixy:carts:v1` — no cart API.
 **`/cart`** — new public page `src/app/cart/page.tsx` + client `src/app/_components/cart-orders-page.tsx`. Add `/cart` to middleware public paths.
 
 - Tabs (`tabs`): "Carrito" | "Pedidos en curso". If there are no active orders (signed out or empty query), do not render the Pedidos tab — only Carrito.
-- **Carrito:** group `listStoreCarts()` by store. Store header links to `/stores/[slug]`. Each line: photo (`next/image`), name, labeled Variante, extras as chips, combined line price, quantity with `+/-` and trash (`button` icon). Under each store, sticky "Proceder al pago · $total" → `/stores/[slug]/cart`. One store only → that CTA sticks to the page bottom. No multi-store chip strip on the per-store cart page.
+- **Carrito:** group `listStoreCarts()` by store. Store header links to `/stores/[slug]`. Each line: photo (`next/image`), name, labeled Variante, extras as chips, combined line price, quantity with `+/-` and trash (`button` icon). Photo + details link to `/mixes/[slug]`; quantity controls stay outside that link. Under each store, sticky "Proceder al pago · $total" → `/stores/[slug]/cart`. One store only → that CTA sticks to the page bottom. No multi-store chip strip on the per-store cart page.
 - Empty cart: `empty` "Tu carrito está vacío".
 - **Pedidos:** one row per active order (store name, status, timer, pulse). Tap opens `sheet` with `PaymentSuccessBody` for `peyTransactionId` (shared body for page + sheet; sheet skips page chrome / bottom nav).
 - Signed-out Pedidos: no tab. No toast spam (`activeOrders` only when signed in).
@@ -119,6 +119,7 @@ Install if missing: `badge`. Already in repo: `tabs`, `sheet`, `button`, `empty`
 - [x] `/cart` lists every store cart with line details, qty controls, and sticky "Proceder al pago · $total" into that store’s cart page.
 - [x] Pedidos tab lists active orders; tap opens a sheet of the existing payment-success UI.
 - [x] Store owner can set kitchen status and estimated ready time on Historial sales; buyer countdown uses that time.
+- [x] Cart line photo and details open `/mixes/[slug]`; quantity controls do not.
 
 ## 🧭 Decisions
 
@@ -137,3 +138,4 @@ None.
 - Store header on `/cart` links to the store; lines show labeled Variante and extras chips.
 - Removed the multi-store chip strip from `/stores/[slug]/cart`.
 - Cart bar sits at `bottom-24` on mix detail so it does not cover Agregar al carrito; mix scroll uses `pb-48`.
+- Cart line photo + details open `/mixes/[slug]`; `+/-` and trash stay as controls only.
