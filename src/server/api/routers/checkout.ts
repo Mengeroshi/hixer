@@ -18,6 +18,7 @@ import {
 } from "~/lib/mix-pricing"
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc"
 import {
+  awardOrderPoints,
   createPendingOrder,
   parsePeyTransaction,
   upsertOrderFromPeyTransaction,
@@ -1370,6 +1371,10 @@ export const checkoutRouter = createTRPCRouter({
         },
       })
 
+      if (allPaid) {
+        await awardOrderPoints(ctx.db, order.id)
+      }
+
       return {
         orderId: order.id,
         status: allPaid ? "PAID" : order.status,
@@ -1815,6 +1820,7 @@ export const checkoutRouter = createTRPCRouter({
                 metadata: { roulette },
               },
             })
+            await awardOrderPoints(ctx.db, order.id)
             return {
               status: "PAID" as const,
               peyTransactionId: roulette.peyTransactionId,

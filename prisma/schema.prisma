@@ -156,6 +156,8 @@ model User {
     country       String?
     locale        String    @default("es")
     profileReady  Boolean   @default(true)
+    /// Display-only loyalty points from paid mix purchases.
+    points        Int       @default(0)
     accounts      Account[]
     sessions      Session[]
     posts         Post[]
@@ -215,6 +217,8 @@ model Order {
     user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
     paidAt           DateTime?
     peyCreatedAt     DateTime?
+    /// True after buyer/author points were credited for this PAID order.
+    pointsAwarded    Boolean   @default(false)
     createdAt        DateTime  @default(now())
     updatedAt        DateTime  @updatedAt
 
