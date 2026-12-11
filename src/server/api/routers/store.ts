@@ -38,7 +38,7 @@ function presentStore(
     followers: string;
     following: number;
     ownerId: string | null;
-    owner?: { image: string | null } | null;
+    owner?: { image: string | null; points?: number } | null;
   },
   counts?: { followers: number; following: number },
 ) {
@@ -52,6 +52,7 @@ function presentStore(
     following: counts ? counts.following : row.following,
     ownerId: row.ownerId,
     image: row.owner?.image ?? null,
+    points: row.owner?.points ?? 0,
   };
 }
 
@@ -97,7 +98,7 @@ export const storeRouter = createTRPCRouter({
       const row = await ctx.db.store.findUnique({
         where: { slug: input.slug },
         include: {
-          owner: { select: { image: true } },
+          owner: { select: { image: true, points: true } },
           mixes: {
             orderBy: { position: "asc" },
             select: {
@@ -140,7 +141,7 @@ export const storeRouter = createTRPCRouter({
   mine: protectedProcedure.query(async ({ ctx }) => {
     const row = await ctx.db.store.findUnique({
       where: { ownerId: ctx.session.user.id },
-      include: { owner: { select: { image: true } } },
+      include: { owner: { select: { image: true, points: true } } },
     });
     if (!row) {
       return null;

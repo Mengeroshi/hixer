@@ -42,6 +42,8 @@ type StoreInfo = {
   ownerId: string | null
   image?: string | null
   followingStore?: boolean
+  /** Owner loyalty points (store screens). Explorer own profile may override. */
+  points?: number
 }
 
 type ProfileUser = {
@@ -244,11 +246,14 @@ export function StoreProfile({
   mixes,
   user,
   own = false,
+  points,
 }: {
   store: StoreInfo
   mixes: MixTile[]
   user: ProfileUser | null
   own?: boolean
+  /** Explorer `/profile` points; otherwise use `store.points` (owner). */
+  points?: number
 }) {
   const mounted = useHasMounted()
   const [tab, setTab] = useState<ProfileTab>("mixes")
@@ -278,10 +283,12 @@ export function StoreProfile({
     explorerOwn && username ? `@${username}` : store.handle
   const avatarName =
     explorerOwn && username ? username : store.handle
+  const pointsValue = points ?? store.points ?? 0
   const stats = [
     { label: "Mixes", value: String(mixes.length) },
     { label: "Followers", value: followers },
     { label: "Following", value: String(store.following) },
+    { label: "Points", value: String(pointsValue) },
   ]
 
   async function shareProfile() {
@@ -406,7 +413,7 @@ export function StoreProfile({
               image={photo}
               alt={store.name}
             />
-            <dl className="grid flex-1 grid-cols-3 rounded-xl border-2 border-border bg-surface-5 py-2 text-center">
+            <dl className="grid flex-1 grid-cols-4 rounded-xl border-2 border-border bg-surface-5 py-2 text-center">
               {stats.map((stat) => (
                 <div key={stat.label}>
                   <dd className="text-sm font-heading">{stat.value}</dd>

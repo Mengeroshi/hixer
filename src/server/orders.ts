@@ -1,5 +1,8 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma"
 
+import { asExclusive } from "~/lib/mix-pricing"
+import { pointsPerUnit } from "~/lib/points"
+
 export type OrderCartItem = {
   slug: string
   name: string
@@ -250,59 +253,167 @@ export async function upsertOrderFromPeyTransaction(
         : { items }),
   }
 
+  let order
   if (existing) {
-    return db.order.update({
+    order = await db.order.update({
       where: { id: existing.id },
       data,
     })
+  } else {
+    const matchers: Prisma.OrderWhereInput[] = []
+    if (input.numRef) {
+      matchers.push({ numRef: input.numRef })
+    }
+    if (input.transaction.payableId) {
+      matchers.push({ payableId: input.transaction.payableId })
+    }
+
+    const pending =
+      matchers.length > 0
+        ? await db.order.findFirst({
+            where: {
+              userId: input.userId,
+              storeId: input.store.id,
+              peyTransactionId: null,
+              status: "PENDING",
+              OR: matchers,
+            },
+            orderBy: { createdAt: "desc" },
+          })
+        : null
+
+    if (pending) {
+      const pendingKitchen =
+        status === "PAID" && !pending.kitchenStatus
+          ? { kitchenStatus: "RECEIVED" }
+          : {}
+      order = await db.order.update({
+        where: { id: pending.id },
+        data: {
+          ...data,
+          ...pendingKitchen,
+          peyTransactionId: input.transaction.id,
+          items: (input.items ??
+            pending.items) as Prisma.InputJsonValue,
+        },
+      })
+    } else {
+      order = await db.order.create({
+        data: {
+          userId: input.userId,
+          peyTransactionId: input.transaction.id,
+          ...data,
+          ...(status === "PAID" ? { kitchenStatus: "RECEIVED" } : {}),
+          items,
+        },
+      })
+    }
   }
 
-  const matchers: Prisma.OrderWhereInput[] = []
-  if (input.numRef) {
-    matchers.push({ numRef: input.numRef })
-  }
-  if (input.transaction.payableId) {
-    matchers.push({ payableId: input.transaction.payableId })
+  if (status === "PAID") {
+    await awardOrderPoints(db, order.id)
   }
 
-  const pending =
-    matchers.length > 0
-      ? await db.order.findFirst({
-          where: {
-            userId: input.userId,
-            storeId: input.store.id,
-            peyTransactionId: null,
-            status: "PENDING",
-            OR: matchers,
-          },
-          orderBy: { createdAt: "desc" },
-        })
-      : null
+  return order
+}
 
-  if (pending) {
-    const pendingKitchen =
-      status === "PAID" && !pending.kitchenStatus
-        ? { kitchenStatus: "RECEIVED" }
-        : {}
-    return db.order.update({
-      where: { id: pending.id },
-      data: {
-        ...data,
-        ...pendingKitchen,
-        peyTransactionId: input.transaction.id,
-        items: (input.items ??
-          pending.items) as Prisma.InputJsonValue,
-      },
+function parseOrderItems(value: unknown): OrderCartItem[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  const items: OrderCartItem[] = []
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      continue
+    }
+    const row = entry as Record<string, unknown>
+    if (typeof row.slug !== "string" || !row.slug.trim()) {
+      continue
+    }
+    const quantity =
+      typeof row.quantity === "number" && Number.isFinite(row.quantity)
+        ? Math.max(0, Math.floor(row.quantity))
+        : 0
+    items.push({
+      slug: row.slug,
+      name: typeof row.name === "string" ? row.name : row.slug,
+      price: typeof row.price === "string" ? row.price : "0",
+      quantity,
+      image: typeof row.image === "string" ? row.image : undefined,
+      variant: typeof row.variant === "string" ? row.variant : undefined,
+      extras: Array.isArray(row.extras)
+        ? row.extras.filter((extra): extra is string => typeof extra === "string")
+        : undefined,
     })
   }
+  return items
+}
 
-  return db.order.create({
-    data: {
-      userId: input.userId,
-      peyTransactionId: input.transaction.id,
-      ...data,
-      ...(status === "PAID" ? { kitchenStatus: "RECEIVED" } : {}),
-      items,
-    },
+/** Credit buyer + authors once when an order is PAID. Safe to call on every poll. */
+export async function awardOrderPoints(db: Db, orderId: string) {
+  await db.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        userId: true,
+        status: true,
+        pointsAwarded: true,
+        items: true,
+      },
+    })
+    if (order?.status !== "PAID" || order.pointsAwarded) {
+      return
+    }
+
+    const lines = parseOrderItems(order.items)
+    const slugs = [...new Set(lines.map((line) => line.slug))]
+    const mixes =
+      slugs.length > 0
+        ? await tx.mix.findMany({
+            where: { slug: { in: slugs } },
+            select: { slug: true, exclusive: true, authorId: true },
+          })
+        : []
+    const mixBySlug = new Map(mixes.map((mix) => [mix.slug, mix]))
+
+    let buyerPoints = 0
+    const authorPoints = new Map<string, number>()
+
+    for (const line of lines) {
+      const mix = mixBySlug.get(line.slug)
+      if (!mix || line.quantity <= 0) {
+        continue
+      }
+      const unit = pointsPerUnit(asExclusive(mix.exclusive))
+      buyerPoints += unit.buyer * line.quantity
+      if (mix.authorId && mix.authorId !== order.userId) {
+        authorPoints.set(
+          mix.authorId,
+          (authorPoints.get(mix.authorId) ?? 0) + unit.author * line.quantity,
+        )
+      }
+    }
+
+    if (buyerPoints > 0) {
+      await tx.user.update({
+        where: { id: order.userId },
+        data: { points: { increment: buyerPoints } },
+      })
+    }
+    for (const [authorId, points] of authorPoints) {
+      if (points <= 0) {
+        continue
+      }
+      await tx.user.update({
+        where: { id: authorId },
+        data: { points: { increment: points } },
+      })
+    }
+
+    await tx.order.update({
+      where: { id: order.id },
+      data: { pointsAwarded: true },
+    })
   })
 }

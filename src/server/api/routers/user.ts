@@ -39,6 +39,7 @@ export const userRouter = createTRPCRouter({
         username: true,
         name: true,
         image: true,
+        points: true,
       },
     });
     if (!user) {
@@ -50,6 +51,7 @@ export const userRouter = createTRPCRouter({
       username: user.username ?? "",
       name: user.name ?? "",
       image: user.image ?? null,
+      points: user.points,
     };
   }),
 

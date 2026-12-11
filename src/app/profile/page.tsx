@@ -16,7 +16,7 @@ export default async function ProfilePage() {
     ensureOwnedStore(session.user),
     db.user.findUnique({
       where: { id: session.user.id },
-      select: { username: true, isStore: true },
+      select: { username: true, isStore: true, points: true },
     }),
   ])
   const isStore = account?.isStore ?? session.user.isStore
@@ -39,6 +39,7 @@ export default async function ProfilePage() {
         username: account?.username ?? null,
         isStore,
       }}
+      points={account?.points ?? 0}
       own
     />
   )
