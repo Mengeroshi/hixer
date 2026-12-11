@@ -9,8 +9,7 @@ import type { FeedMix } from "~/app/_components/home-feed"
 import { MixActions } from "~/app/_components/mix-actions"
 import { ProfileAvatar } from "~/app/_components/profile-avatar"
 import { notify, useHasMounted } from "~/app/_components/start-shared"
-import { Button, buttonVariants } from "~/components/ui/button"
-import { cn } from "~/lib/utils"
+import { StoreFollowButton } from "~/app/_components/store-follow-button"
 import {
   Carousel,
   CarouselContent,
@@ -120,67 +119,6 @@ function FeedLikeControl({
   )
 }
 
-function SeguirControl({
-  storeSlug,
-  following,
-  signedIn,
-}: {
-  storeSlug: string
-  following: boolean
-  signedIn: boolean
-}) {
-  const mounted = useHasMounted()
-  const [isFollowing, setIsFollowing] = useState(following)
-  const follow = api.store.follow.useMutation()
-
-  if (isFollowing) {
-    return null
-  }
-
-  if (!signedIn) {
-    return (
-      <Link
-        href={`/login?callbackUrl=${encodeURIComponent("/")}`}
-        className={cn(buttonVariants({ size: "sm" }), "bg-surface-2!")}
-      >
-        Seguir
-      </Link>
-    )
-  }
-
-  if (!mounted) {
-    return (
-      <Button size="sm" className="bg-surface-2!" disabled>
-        Seguir
-      </Button>
-    )
-  }
-
-  async function onFollow() {
-    try {
-      await follow.mutateAsync({ storeSlug })
-      setIsFollowing(true)
-    } catch (error) {
-      notify(
-        "error",
-        error instanceof Error ? error.message : "No se pudo seguir",
-      )
-    }
-  }
-
-  return (
-    <Button
-      type="button"
-      size="sm"
-      className="bg-surface-2!"
-      disabled={follow.isPending}
-      onClick={() => void onFollow()}
-    >
-      Seguir
-    </Button>
-  )
-}
-
 export function FeedPost({
   mix,
   signedIn,
@@ -244,10 +182,11 @@ export function FeedPost({
         </div>
 
         {showSeguir ? (
-          <SeguirControl
+          <StoreFollowButton
             storeSlug={mix.store.slug}
             following={mix.followingStore}
             signedIn={signedIn}
+            callbackUrl="/"
           />
         ) : null}
       </div>

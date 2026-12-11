@@ -115,8 +115,9 @@ Empty: existing empty state, Spanish copy "Aún no hay mixes" / "Cuando las tien
 
 - [x] `/` lists mixes newest first with carousel, like + count, cart, handle + description, and bottom nav.
 - [x] Co-authored mix shows overlapping avatars and `@store y @author`.
-- [x] Seguir follows only that store, then hides; signed-out Seguir/Like go to login.
+- [x] Seguir follows only that store and toggles to Siguiendo (unfollow); signed-out Seguir/Like go to login.
 - [x] No save control. Own store never shows Seguir.
+- [x] Store profile shows Seguir next to Share; Followers / Following are live Follow counts.
 
 ## 🧭 Decisions
 
@@ -124,9 +125,15 @@ Empty: existing empty state, Spanish copy "Aún no hay mixes" / "Cuando las tien
 - Follow is store-only; Save/bookmark omitted.
 - Dual header matches the Instagram-style reference (overlap + `y`); no blue checks (app has none); no overflow menu.
 - Cart CTA keeps "Agregar al carrito" to match mix detail, not "cesta".
-- `Store.followers` string is not synced here.
+- Profile Followers / Following use live `Follow` counts on `bySlug` / `mine` (seed display strings are not the source of truth on those screens).
 - ProfileAvatar for store handle / author username seeds.
 
 ## ❓ Open questions
 
 None.
+
+## Deltas
+
+- Public store profile shows Seguir next to Share (same follow rules; shared `StoreFollowButton`). `store.bySlug` returns `followingStore`.
+- Follow / unfollow toggles Seguir ↔ Siguiendo. Live counts: store Followers = Follow rows for that store; profile Following = Follow rows for that user (`store.bySlug` / `mine`). Mutations return `storeFollowers` and `viewerFollowing`.
+- Siguiendo on the store profile matches Share profile styling (`noShadow`, `bg-surface-1`).
