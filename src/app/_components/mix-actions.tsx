@@ -59,6 +59,7 @@ export function MixActions({
   variants,
   extras,
   store,
+  placement = "sticky",
 }: {
   ref?: Ref<MixActionsHandle>
   slug: string
@@ -73,6 +74,8 @@ export function MixActions({
     name: string
     handle: string
   }
+  /** sticky = mix detail bar; inline = feed / compact CTA */
+  placement?: "sticky" | "inline"
 }) {
   const hasVariants = variants.length > 0
   const hasExtras = extras.length > 0
@@ -240,15 +243,29 @@ export function MixActions({
   const canContinuar =
     currentStep !== "variant" || variantName.trim().length > 0
 
-  return (
-    <>
-      {available ? (
+  const cta =
+    available ? (
+      placement === "inline" ? (
+        <Button
+          type="button"
+          size="sm"
+          className="bg-surface-2!"
+          onClick={handleCta}
+        >
+          Agregar al carrito
+        </Button>
+      ) : (
         <div className="border-border bg-surface-2 absolute inset-x-0 bottom-0 z-10 border-t-2 px-4 py-3">
           <Button type="button" className="w-full" onClick={handleCta}>
             Agregar al carrito
           </Button>
         </div>
-      ) : null}
+      )
+    ) : null
+
+  return (
+    <>
+      {cta}
 
       <Sheet open={cartOpen} onOpenChange={handleSheetOpenChange}>
         <SheetContent

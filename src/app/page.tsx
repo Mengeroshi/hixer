@@ -12,5 +12,11 @@ export default async function Home() {
 
   const mixes = await api.mix.feed()
 
-  return <HomeFeed mixes={mixes} />
+  return (
+    <HomeFeed
+      mixes={mixes}
+      signedIn={Boolean(session?.user)}
+      viewerId={session?.user?.id ?? null}
+    />
+  )
 }

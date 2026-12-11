@@ -108,6 +108,71 @@ export const storeRouter = createTRPCRouter({
     return row ? presentStore(row) : null;
   }),
 
+  follow: protectedProcedure
+    .input(z.object({ storeSlug: z.string().trim().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const store = await ctx.db.store.findUnique({
+        where: { slug: input.storeSlug },
+        select: { id: true, ownerId: true },
+      });
+      if (!store) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Store not found",
+        });
+      }
+      if (store.ownerId === ctx.session.user.id) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "No puedes seguir tu tienda.",
+        });
+      }
+
+      const existing = await ctx.db.follow.findUnique({
+        where: {
+          userId_storeId: {
+            userId: ctx.session.user.id,
+            storeId: store.id,
+          },
+        },
+        select: { id: true },
+      });
+      if (!existing) {
+        await ctx.db.follow.create({
+          data: {
+            userId: ctx.session.user.id,
+            storeId: store.id,
+          },
+        });
+      }
+
+      return { following: true as const };
+    }),
+
+  unfollow: protectedProcedure
+    .input(z.object({ storeSlug: z.string().trim().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const store = await ctx.db.store.findUnique({
+        where: { slug: input.storeSlug },
+        select: { id: true },
+      });
+      if (!store) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Store not found",
+        });
+      }
+
+      await ctx.db.follow.deleteMany({
+        where: {
+          userId: ctx.session.user.id,
+          storeId: store.id,
+        },
+      });
+
+      return { following: false as const };
+    }),
+
   create: protectedProcedure
     .input(storeFields)
     .mutation(async ({ ctx, input }) => {

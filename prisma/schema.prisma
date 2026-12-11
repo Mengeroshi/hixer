@@ -47,10 +47,24 @@ model Store {
     owner       User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
     mixes       Mix[]
     orders      Order[]
+    follows     Follow[]
     createdAt   DateTime @default(now())
     updatedAt   DateTime @updatedAt
 
     @@unique([countryCode, phone])
+}
+
+model Follow {
+    id        String   @id @default(cuid())
+    userId    String
+    storeId   String
+    createdAt DateTime @default(now())
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+    @@unique([userId, storeId])
+    @@index([userId])
+    @@index([storeId])
 }
 
 model Mix {
@@ -148,6 +162,7 @@ model User {
     store         Store?
     authoredMixes Mix[]
     likes         Like[]
+    follows       Follow[]
     orders        Order[]
     cart          UserCart?
 
