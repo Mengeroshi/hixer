@@ -153,7 +153,7 @@ On the owner profile, `tabs` with visible labels `Mixes`, `Likes`, and `Historia
 
 - Mixes uses the grid already on the screen. Store accounts get `store.mixes`. Explorers get `mix.mine` (authored mixes on any store). Each tile with a description links to `/mixes/{slug}`. Empty: `empty` with `No mixes yet`.
 - Likes calls `mix.liked` when that tab is open. Same grid. Empty: `No likes yet`. Error: `Could not load likes` plus the procedure message.
-- Historial calls `checkout.myOrders` when `user.isStore` is not true, and `checkout.mySales` when it is. Both return only `status: "PAID"`. The heading is `Compras realizadas` or `Ventas realizadas`. A purchase row stays the current order card, with the store name, and links to `/payment/{peyTransactionId}` when that id exists. A sale row uses the same card with `buyerName` instead of the store name. Empty: `No orders yet` or `No sales yet`. Loading: `Loading orders…` or `Loading sales…`.
+- Historial calls `checkout.myOrders` when `user.isStore` is not true, and `checkout.mySales` when it is. Both return only `status: "PAID"`. The heading is `Compras realizadas` or `Ventas realizadas`. Each row is a multi-band palette card that links to `/operation-success/{order.id}`: `surface-4` header with `ProfileAvatar` (store handle or buyer name), title, handle when present, paid date, `surface-2` amount and chevron; `surface-1` status strip with kitchen and PAID badges; `surface-5` body with item chips that cycle `formSectionClass`. A purchase shows the store name; a sale shows `buyerName`. Empty: `No orders yet` or `No sales yet`. Loading: `Loading orders…` or `Loading sales…`.
 
 `AppBottomNav` stays. Its Add button stays unwired.
 
@@ -201,6 +201,7 @@ On the mix page, `src/app/mixes/[slug]/page.tsx` passes `liked` from `mix.bySlug
 - [x] An explorer’s Mixes tab lists mixes they authored for stores; a store account’s Mixes tab lists every mix on that store.
 - [x] A store profile avatar never shows the signed-in visitor’s photo; missing store photos use Blobatar.
 - [x] A visitor can Seguir / Siguiendo next to Share; Followers and Following update from live Follow counts.
+- [x] Historial PAID cards use all five surfaces, avatar, status badges, item chips, and open `/operation-success/{order.id}`.
 
 ## 🧭 Decisions
 
@@ -229,3 +230,4 @@ None.
 - Store screens no longer fall back to the visitor’s `User.image` when `store.image` is missing.
 - Public store profile shows Seguir next to Share when the visitor is not the owner (`store.bySlug.followingStore`).
 - Followers / Following on profile are live Follow counts (not the seed display strings). Seguir becomes Siguiendo and can unfollow.
+- Historial PAID cards are multi-band (avatar + date in the header, status strip, cycling item chips); paid date sits under the title, not in a footer meta row; tap opens `/operation-success/{order.id}`.
