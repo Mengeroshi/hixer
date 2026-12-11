@@ -289,44 +289,84 @@ export const mixRouter = createTRPCRouter({
     }),
 
   feed: publicProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session?.user?.id
     const rows = await ctx.db.mix.findMany({
       orderBy: [{ createdAt: "desc" }, { position: "asc" }],
-      select: {
-        slug: true,
-        name: true,
-        kind: true,
-        price: true,
-        image: true,
-        description: true,
-        available: true,
-        createdAt: true,
+      include: {
         store: {
           select: {
+            id: true,
             slug: true,
             name: true,
             handle: true,
+            ownerId: true,
             owner: { select: { image: true } },
           },
         },
+        author: {
+          select: { username: true, image: true },
+        },
+        _count: { select: { likes: true } },
       },
     })
 
-    return rows.map((row) => ({
-      slug: row.slug,
-      name: row.name,
-      kind: row.kind,
-      price: row.price,
-      image: row.image,
-      description: row.description,
-      available: row.available,
-      createdAt: row.createdAt,
-      store: {
-        slug: row.store.slug,
-        name: row.store.name,
-        handle: row.store.handle,
-        image: row.store.owner?.image ?? null,
-      },
-    }))
+    const likedIds = new Set<string>()
+    const followingIds = new Set<string>()
+    if (userId && rows.length > 0) {
+      const mixIds = rows.map((row) => row.id)
+      const storeIds = [...new Set(rows.map((row) => row.storeId))]
+      const [likes, follows] = await Promise.all([
+        ctx.db.like.findMany({
+          where: { userId, mixId: { in: mixIds } },
+          select: { mixId: true },
+        }),
+        ctx.db.follow.findMany({
+          where: { userId, storeId: { in: storeIds } },
+          select: { storeId: true },
+        }),
+      ])
+      for (const like of likes) {
+        likedIds.add(like.mixId)
+      }
+      for (const follow of follows) {
+        followingIds.add(follow.storeId)
+      }
+    }
+
+    return rows.map((row) => {
+      const presented = present(row, row.store, row._count.likes)
+      const accepted = presented.accepted
+      return {
+        slug: presented.slug,
+        name: presented.name,
+        description: presented.description,
+        available: presented.available,
+        createdAt: row.createdAt,
+        image: presented.image,
+        media: presented.media,
+        price: presented.price,
+        variants: presented.variants,
+        extras: presented.extras,
+        likeCount: presented.likeCount,
+        liked: likedIds.has(row.id),
+        followingStore: followingIds.has(row.storeId),
+        accepted,
+        store: {
+          slug: presented.store!.slug,
+          name: presented.store!.name,
+          handle: presented.store!.handle,
+          image: presented.store!.image,
+          ownerId: presented.store!.ownerId,
+        },
+        author:
+          accepted && row.author
+            ? {
+                username: row.author.username,
+                image: row.author.image,
+              }
+            : null,
+      }
+    })
   }),
 
   mine: protectedProcedure.query(async ({ ctx }) => {

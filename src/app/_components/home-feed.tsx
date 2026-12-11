@@ -1,44 +1,78 @@
 import { AppBottomNav } from "~/app/_components/app-bottom-nav"
 import { FeedPost } from "~/app/_components/feed-post"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "~/components/ui/empty"
+import type { MixExtra, MixVariant } from "~/lib/mix-pricing"
 
 export type FeedMix = {
   slug: string
   name: string
-  kind: string
-  price: string
-  image: string
   description: string
   available: boolean
+  createdAt: Date
+  image: string
+  media: { type: "image" | "video"; url: string }[]
+  price: string
+  variants: MixVariant[]
+  extras: MixExtra[]
+  likeCount: number
+  liked: boolean
+  followingStore: boolean
+  accepted: boolean
   store: {
     slug: string
     name: string
     handle: string
     image: string | null
+    ownerId: string | null
   }
+  author: {
+    username: string | null
+    image: string | null
+  } | null
 }
 
-export function HomeFeed({ mixes }: { mixes: FeedMix[] }) {
+export function HomeFeed({
+  mixes,
+  signedIn,
+  viewerId,
+}: {
+  mixes: FeedMix[]
+  signedIn: boolean
+  viewerId: string | null
+}) {
   return (
     <div className="bg-secondary-background min-h-dvh text-foreground">
-      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-5">
+      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-3">
         <div className="flex-1 overflow-y-auto pb-28">
-          <header className="border-border bg-surface-2 sticky top-0 z-10 border-b-2 px-4 py-4">
+          <header className="border-border bg-surface-4 sticky top-0 z-10 border-b-2 px-4 py-4">
             <h1 className="text-center text-xl font-heading tracking-tight">
               Hixy
             </h1>
           </header>
 
           {mixes.length === 0 ? (
-            <div className="mx-4 mt-6 rounded-2xl border-2 border-border bg-surface-5 p-6 text-center shadow-shadow">
-              <p className="font-heading">No mixes yet</p>
-              <p className="mt-2 text-sm text-foreground/70">
-                When stores upload products, they show up here.
-              </p>
-            </div>
+            <Empty className="mx-4 mt-6 bg-surface-5!">
+              <EmptyHeader>
+                <EmptyTitle>Aún no hay mixes</EmptyTitle>
+                <EmptyDescription>
+                  Cuando las tiendas suban productos, aparecen aquí.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
             <ul className="divide-y-2 divide-border">
               {mixes.map((mix) => (
-                <FeedPost key={mix.slug} mix={mix} />
+                <FeedPost
+                  key={mix.slug}
+                  mix={mix}
+                  signedIn={signedIn}
+                  viewerId={viewerId}
+                />
               ))}
             </ul>
           )}

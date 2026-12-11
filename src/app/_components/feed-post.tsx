@@ -3,184 +3,353 @@
 import Image from "next/image"
 import Link from "next/link"
 import { useState } from "react"
-import { Minus, Plus, ShoppingCart, Store } from "lucide-react"
+import { Heart, Store } from "lucide-react"
 
 import type { FeedMix } from "~/app/_components/home-feed"
+import { MixActions } from "~/app/_components/mix-actions"
 import { ProfileAvatar } from "~/app/_components/profile-avatar"
-import { Button } from "~/components/ui/button"
+import { notify, useHasMounted } from "~/app/_components/start-shared"
+import { Button, buttonVariants } from "~/components/ui/button"
+import { cn } from "~/lib/utils"
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "~/components/ui/sheet"
-import { addToStoreCart } from "~/lib/cart"
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "~/components/ui/carousel"
+import { api } from "~/trpc/react"
 
-export function FeedPost({ mix }: { mix: FeedMix }) {
-  const [cartOpen, setCartOpen] = useState(false)
-  const [quantity, setQuantity] = useState(1)
-  const href = `/mixes/${mix.slug}`
+function atHandle(raw: string) {
+  return `@${raw.replace(/^@+/, "")}`
+}
 
-  function openCartSheet() {
-    if (!mix.available) {
-      return
-    }
-    setQuantity(1)
-    setCartOpen(true)
+function formatFeedAge(createdAt: Date) {
+  const ms = Date.now() - createdAt.getTime()
+  const minutes = Math.max(0, Math.floor(ms / 60_000))
+  if (minutes < 1) return "ahora"
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} h`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days} d`
+  const weeks = Math.floor(days / 7)
+  if (weeks < 5) return `${weeks} sem`
+  const months = Math.floor(days / 30)
+  if (months < 12) return `${months} mes`
+  return `${Math.floor(days / 365)} a`
+}
+
+function mediaSlides(mix: FeedMix) {
+  const fromMedia = mix.media.filter((item) => item.url.trim().length > 0)
+  if (fromMedia.length > 0) {
+    return fromMedia
+  }
+  if (mix.image.trim()) {
+    return [{ type: "image" as const, url: mix.image }]
+  }
+  return []
+}
+
+function LikeBadge({ pressed, count }: { pressed: boolean; count: number }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-xl border-2 border-border bg-surface-5 px-3 py-1.5 shadow-shadow">
+      <Heart className={`size-4 ${pressed ? "fill-current" : ""}`} />
+      <span className="text-sm font-heading">{count}</span>
+    </span>
+  )
+}
+
+function FeedLikeControl({
+  slug,
+  liked,
+  likeCount,
+  signedIn,
+}: {
+  slug: string
+  liked: boolean
+  likeCount: number
+  signedIn: boolean
+}) {
+  const mounted = useHasMounted()
+  const [pressed, setPressed] = useState(liked)
+  const [count, setCount] = useState(likeCount)
+  const likeMix = api.mix.like.useMutation()
+
+  if (!signedIn) {
+    return (
+      <Link
+        href={`/login?callbackUrl=${encodeURIComponent("/")}`}
+        aria-label="Like"
+      >
+        <LikeBadge pressed={liked} count={likeCount} />
+      </Link>
+    )
   }
 
-  function confirmCart() {
-    if (!mix.available) {
-      setCartOpen(false)
-      return
-    }
-    addToStoreCart(
-      mix.store,
-      {
-        slug: mix.slug,
-        name: mix.name,
-        price: mix.price,
-        image: mix.image,
-      },
-      quantity,
+  if (!mounted) {
+    return (
+      <span aria-label="Like">
+        <LikeBadge pressed={liked} count={likeCount} />
+      </span>
     )
-    setCartOpen(false)
+  }
+
+  async function toggleLike() {
+    try {
+      const result = await likeMix.mutateAsync({ slug })
+      setPressed(result.liked)
+      setCount(result.likeCount)
+    } catch (error) {
+      notify(
+        "error",
+        error instanceof Error ? error.message : "Could not like mix",
+      )
+    }
   }
 
   return (
-    <li className="bg-background">
+    <button
+      type="button"
+      aria-label="Like"
+      aria-pressed={pressed}
+      onClick={() => void toggleLike()}
+    >
+      <LikeBadge pressed={pressed} count={count} />
+    </button>
+  )
+}
+
+function SeguirControl({
+  storeSlug,
+  following,
+  signedIn,
+}: {
+  storeSlug: string
+  following: boolean
+  signedIn: boolean
+}) {
+  const mounted = useHasMounted()
+  const [isFollowing, setIsFollowing] = useState(following)
+  const follow = api.store.follow.useMutation()
+
+  if (isFollowing) {
+    return null
+  }
+
+  if (!signedIn) {
+    return (
+      <Link
+        href={`/login?callbackUrl=${encodeURIComponent("/")}`}
+        className={cn(buttonVariants({ size: "sm" }), "bg-surface-2!")}
+      >
+        Seguir
+      </Link>
+    )
+  }
+
+  if (!mounted) {
+    return (
+      <Button size="sm" className="bg-surface-2!" disabled>
+        Seguir
+      </Button>
+    )
+  }
+
+  async function onFollow() {
+    try {
+      await follow.mutateAsync({ storeSlug })
+      setIsFollowing(true)
+    } catch (error) {
+      notify(
+        "error",
+        error instanceof Error ? error.message : "No se pudo seguir",
+      )
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      size="sm"
+      className="bg-surface-2!"
+      disabled={follow.isPending}
+      onClick={() => void onFollow()}
+    >
+      Seguir
+    </Button>
+  )
+}
+
+export function FeedPost({
+  mix,
+  signedIn,
+  viewerId,
+}: {
+  mix: FeedMix
+  signedIn: boolean
+  viewerId: string | null
+}) {
+  const slides = mediaSlides(mix)
+  const storeHandle = atHandle(mix.store.handle)
+  const authorUsername = mix.author?.username?.trim()
+    ? atHandle(mix.author.username)
+    : null
+  const headerLabel =
+    mix.accepted && authorUsername
+      ? `${storeHandle} y ${authorUsername}`
+      : storeHandle
+  const captionHandles =
+    mix.accepted && authorUsername
+      ? `${storeHandle} ${authorUsername}`
+      : storeHandle
+  const isOwnStore = Boolean(
+    viewerId && mix.store.ownerId && viewerId === mix.store.ownerId,
+  )
+  const showSeguir = !isOwnStore
+
+  return (
+    <li className="bg-surface-3">
       <div className="flex items-center gap-3 px-4 py-3">
         <Link
           href={`/stores/${mix.store.slug}`}
-          className="shrink-0 rounded-full shadow-shadow"
-          aria-label={mix.store.name}
+          className="relative flex shrink-0 items-center"
+          aria-label={headerLabel}
         >
           <ProfileAvatar
             name={mix.store.handle}
             image={mix.store.image}
             alt={mix.store.name}
-            className="size-10"
+            className="size-10 border-2 border-border"
             size={40}
           />
+          {mix.accepted && mix.author ? (
+            <ProfileAvatar
+              name={mix.author.username ?? mix.store.handle}
+              image={mix.author.image}
+              alt={mix.author.username ?? "Autor"}
+              className="-ml-3 size-10 border-2 border-border"
+              size={40}
+            />
+          ) : null}
         </Link>
-        <Link href={`/stores/${mix.store.slug}`} className="min-w-0 flex-1">
-          <p className="truncate text-sm font-heading">{mix.store.name}</p>
-          <p className="truncate text-xs text-foreground/70">
-            {mix.store.handle}
+
+        <div className="min-w-0 flex-1">
+          <Link href={`/stores/${mix.store.slug}`} className="block min-w-0">
+            <p className="truncate text-sm font-heading">{headerLabel}</p>
+          </Link>
+          <p className="text-xs text-foreground/70">
+            · {formatFeedAge(mix.createdAt)}
           </p>
-        </Link>
-        <span className="shrink-0 text-xs font-heading text-foreground/60">
-          {mix.kind}
-        </span>
+        </div>
+
+        {showSeguir ? (
+          <SeguirControl
+            storeSlug={mix.store.slug}
+            following={mix.followingStore}
+            signedIn={signedIn}
+          />
+        ) : null}
       </div>
 
-      <Link href={href} className="block">
-        <figure className="relative aspect-[4/3] overflow-hidden border-y-2 border-border">
-          {mix.image ? (
-            <Image
-              src={mix.image}
-              alt={mix.name}
-              fill
-              sizes="(max-width: 768px) 100vw, 640px"
-              className="object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
-            />
-          ) : (
-            <div className="grid size-full place-items-center bg-surface-5 p-6">
-              <Store className="size-10 text-foreground/40" />
-            </div>
-          )}
-          {mix.image ? (
+      {slides.length > 1 ? (
+        <Carousel className="w-full" opts={{ loop: false }}>
+          <CarouselContent className="ml-0">
+            {slides.map((slide) => (
+              <CarouselItem key={slide.url} className="basis-full pl-0">
+                <FeedMedia slide={slide} name={mix.name} />
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+          <CarouselPrevious className="left-2" />
+          <CarouselNext className="right-2" />
+        </Carousel>
+      ) : slides.length === 1 ? (
+        <FeedMedia slide={slides[0]!} name={mix.name} />
+      ) : (
+        <div className="grid aspect-[4/3] place-items-center border-y-2 border-border bg-surface-5">
+          <Store className="size-10 text-foreground/40" />
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <FeedLikeControl
+          slug={mix.slug}
+          liked={mix.liked}
+          likeCount={mix.likeCount}
+          signedIn={signedIn}
+        />
+        {mix.available ? (
+          <MixActions
+            slug={mix.slug}
+            name={mix.name}
+            price={mix.price}
+            image={mix.image}
+            available={mix.available}
+            variants={mix.variants}
+            extras={mix.extras}
+            store={{
+              slug: mix.store.slug,
+              name: mix.store.name,
+              handle: mix.store.handle,
+            }}
+            placement="inline"
+          />
+        ) : (
+          <p className="text-xs font-heading text-foreground/50">Agotado</p>
+        )}
+      </div>
+
+      <div className="px-4 pb-4">
+        <p className="text-sm">
+          <Link
+            href={`/stores/${mix.store.slug}`}
+            className="font-heading underline-offset-2 hover:underline"
+          >
+            {captionHandles}
+          </Link>
+          {mix.description ? (
             <>
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-0 bg-[#f0e2d3]/55 mix-blend-multiply"
-              />
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-0 bg-[#ecd3f5]/25 mix-blend-soft-light"
-              />
+              {" "}
+              <span className="text-foreground/90">{mix.description}</span>
             </>
           ) : null}
-        </figure>
-      </Link>
-
-      <div className="px-4 py-4">
-        <div className="flex items-start justify-between gap-3">
-          <Link href={href} className="min-w-0">
-            <p className="truncate font-heading">{mix.name}</p>
-            {mix.description ? (
-              <p className="mt-1 line-clamp-2 text-sm text-foreground/80">
-                {mix.description}
-              </p>
-            ) : null}
-          </Link>
-          <p className="shrink-0 font-heading">{mix.price}</p>
-        </div>
-
-        <div className="mt-3 flex items-center justify-between gap-3">
-          {mix.available ? (
-            <button
-              type="button"
-              onClick={openCartSheet}
-              className="inline-flex items-center gap-1.5 text-sm text-foreground/70 underline-offset-2 transition-colors hover:text-foreground hover:underline"
-            >
-              <ShoppingCart className="size-3.5" />
-              Add to cart
-            </button>
-          ) : (
-            <p className="text-xs font-heading text-foreground/50">Sold out</p>
-          )}
-        </div>
+        </p>
       </div>
-
-      <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-        <SheetContent
-          side="bottom"
-          className="mx-auto max-w-[430px] rounded-t-2xl border-x-2 shadow-shadow"
-        >
-          <SheetHeader>
-            <SheetTitle>Add to cart</SheetTitle>
-            <SheetDescription>
-              How many {mix.name} do you want from {mix.store.name}?
-            </SheetDescription>
-          </SheetHeader>
-
-          <div className="flex items-center justify-center gap-4 px-4 py-2">
-            <button
-              type="button"
-              aria-label="Decrease quantity"
-              disabled={quantity <= 1}
-              onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-              className="grid size-11 place-items-center rounded-full border-2 border-border bg-surface-5 shadow-shadow disabled:opacity-40"
-            >
-              <Minus className="size-4" />
-            </button>
-            <span className="min-w-10 text-center text-2xl font-heading">
-              {quantity}
-            </span>
-            <button
-              type="button"
-              aria-label="Increase quantity"
-              onClick={() => setQuantity((value) => value + 1)}
-              className="grid size-11 place-items-center rounded-full border-2 border-border bg-surface-5 shadow-shadow"
-            >
-              <Plus className="size-4" />
-            </button>
-          </div>
-
-          <SheetFooter>
-            <Button type="button" onClick={confirmCart}>
-              Add {quantity} to cart · {mix.price}
-            </Button>
-            <SheetClose render={<Button variant="neutral" />}>
-              Cancel
-            </SheetClose>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
     </li>
+  )
+}
+
+function FeedMedia({
+  slide,
+  name,
+}: {
+  slide: { type: "image" | "video"; url: string }
+  name: string
+}) {
+  if (slide.type === "video") {
+    return (
+      <div className="relative aspect-[4/3] overflow-hidden border-y-2 border-border bg-black">
+        <video
+          src={slide.url}
+          className="size-full object-cover"
+          controls
+          playsInline
+          preload="metadata"
+        />
+      </div>
+    )
+  }
+
+  return (
+    <figure className="relative aspect-[4/3] overflow-hidden border-y-2 border-border">
+      <Image
+        src={slide.url}
+        alt={name}
+        fill
+        sizes="(max-width: 768px) 100vw, 430px"
+        className="object-cover"
+      />
+    </figure>
   )
 }
