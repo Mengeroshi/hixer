@@ -199,6 +199,7 @@ On the mix page, `src/app/mixes/[slug]/page.tsx` passes `liked` from `mix.bySlug
 - [x] An explorer’s header shows `@` + `User.username`. A store header shows `store.handle`.
 - [x] Missing profile photos use Blobatar with the `/start` params on profile, feed, and mix detail.
 - [x] An explorer’s Mixes tab lists mixes they authored for stores; a store account’s Mixes tab lists every mix on that store.
+- [x] A store profile avatar never shows the signed-in visitor’s photo; missing store photos use Blobatar.
 
 ## 🧭 Decisions
 
@@ -211,6 +212,7 @@ On the mix page, `src/app/mixes/[slug]/page.tsx` passes `liked` from `mix.bySlug
 - The bottom nav stays, including the unwired Add button. The create control is the header `+`.
 - Copy that already exists stays in English. The new history headings use the requested Spanish lines.
 - Profile faces always use `ProfileAvatar`. Photo when present; otherwise Blobatar with the same params as `/start`. Seed with username or handle. Mix photos are not profile pictures.
+- On a public or store owner screen, the avatar is only `store.image` (owner). Do not fall back to the signed-in visitor’s `User.image`. Explorer `/profile` (`own` and not `isStore`) uses the explorer’s image.
 - Palette matches `/start`: blue column, lilac header, cream fills, green only on `+`, selected tab, and liked heart. Edit and Share are not green.
 
 ## ❓ Open questions
@@ -223,3 +225,4 @@ None.
 - Explorer `/profile` Mixes uses `mix.mine` (`authorId`). Those mixes still live on the chosen store (`storeId`); checkout pays that store, not the author.
 - `checkout.myOrders` and `checkout.mySales` filter `status: "PAID"` so Historial never lists PENDING/REJECTED rows.
 - Profile tab queries wait for client mount (`useHasMounted`) before enabling.
+- Store screens no longer fall back to the visitor’s `User.image` when `store.image` is missing.
