@@ -263,14 +263,15 @@ export function StoreProfile({
   })
   const historyQuery = sales ? salesQuery : ordersQuery
 
-  const photo = store.image ?? user?.image ?? null
   const username = user?.username?.replace(/^@/, "").trim()
+  const explorerOwn = Boolean(own && user?.isStore !== true)
+  // Explorer /profile shows the person. Store screens show only the store
+  // owner photo — never the visitor's image as a fallback.
+  const photo = explorerOwn ? (user?.image ?? null) : (store.image ?? null)
   const title =
-    own && user?.isStore !== true && username
-      ? `@${username}`
-      : store.handle
+    explorerOwn && username ? `@${username}` : store.handle
   const avatarName =
-    own && user?.isStore !== true && username ? username : store.handle
+    explorerOwn && username ? username : store.handle
   const stats = [
     { label: "Mixes", value: String(mixes.length) },
     { label: "Followers", value: store.followers },
