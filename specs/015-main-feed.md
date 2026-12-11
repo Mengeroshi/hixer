@@ -118,6 +118,7 @@ Empty: existing empty state, Spanish copy "Aún no hay mixes" / "Cuando las tien
 - [x] Seguir follows only that store and toggles to Siguiendo (unfollow); signed-out Seguir/Like go to login.
 - [x] No save control. Own store never shows Seguir.
 - [x] Store profile shows Seguir next to Share; Followers / Following are live Follow counts.
+- [x] Feed media opens `/mixes/[slug]`; price range shows as a bottom-right badge on the media.
 
 ## 🧭 Decisions
 
@@ -137,3 +138,5 @@ None.
 - Public store profile shows Seguir next to Share (same follow rules; shared `StoreFollowButton`). `store.bySlug` returns `followingStore`.
 - Follow / unfollow toggles Seguir ↔ Siguiendo. Live counts: store Followers = Follow rows for that store; profile Following = Follow rows for that user (`store.bySlug` / `mine`). Mutations return `storeFollowers` and `viewerFollowing`.
 - Siguiendo on the store profile matches Share profile styling (`noShadow`, `bg-surface-1`).
+- Feed media (photo / empty) links to `/mixes/[slug]`; carousel prev/next stay above the link.
+- Price (variant range from `mix.price`) shows on the media as a bottom-right badge.

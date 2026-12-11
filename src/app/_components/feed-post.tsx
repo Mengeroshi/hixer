@@ -191,25 +191,44 @@ export function FeedPost({
         ) : null}
       </div>
 
-      {slides.length > 1 ? (
-        <Carousel className="w-full" opts={{ loop: false }}>
-          <CarouselContent className="ml-0">
-            {slides.map((slide) => (
-              <CarouselItem key={slide.url} className="basis-full pl-0">
-                <FeedMedia slide={slide} name={mix.name} />
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-          <CarouselPrevious className="left-2" />
-          <CarouselNext className="right-2" />
-        </Carousel>
-      ) : slides.length === 1 ? (
-        <FeedMedia slide={slides[0]!} name={mix.name} />
-      ) : (
-        <div className="grid aspect-[4/3] place-items-center border-y-2 border-border bg-surface-5">
-          <Store className="size-10 text-foreground/40" />
-        </div>
-      )}
+      <div className="relative">
+        {slides.length > 1 ? (
+          <Carousel className="w-full" opts={{ loop: false }}>
+            <CarouselContent className="ml-0">
+              {slides.map((slide) => (
+                <CarouselItem key={slide.url} className="basis-full pl-0">
+                  <FeedMedia
+                    slide={slide}
+                    name={mix.name}
+                    href={`/mixes/${mix.slug}`}
+                  />
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+            <CarouselPrevious className="left-2 z-10" />
+            <CarouselNext className="right-2 z-10" />
+          </Carousel>
+        ) : slides.length === 1 ? (
+          <FeedMedia
+            slide={slides[0]!}
+            name={mix.name}
+            href={`/mixes/${mix.slug}`}
+          />
+        ) : (
+          <Link
+            href={`/mixes/${mix.slug}`}
+            className="grid aspect-[4/3] place-items-center border-y-2 border-border bg-surface-5"
+            aria-label={mix.name}
+          >
+            <Store className="size-10 text-foreground/40" />
+          </Link>
+        )}
+        {mix.price ? (
+          <span className="pointer-events-none absolute right-3 bottom-3 z-10 rounded-xl border-2 border-border bg-surface-5 px-2.5 py-1 text-sm font-heading shadow-shadow">
+            {mix.price}
+          </span>
+        ) : null}
+      </div>
 
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <FeedLikeControl
@@ -262,33 +281,41 @@ export function FeedPost({
 function FeedMedia({
   slide,
   name,
+  href,
 }: {
   slide: { type: "image" | "video"; url: string }
   name: string
+  href: string
 }) {
   if (slide.type === "video") {
     return (
-      <div className="relative aspect-[4/3] overflow-hidden border-y-2 border-border bg-black">
+      <Link
+        href={href}
+        className="relative block aspect-[4/3] overflow-hidden border-y-2 border-border bg-black"
+        aria-label={name}
+      >
         <video
           src={slide.url}
           className="size-full object-cover"
-          controls
+          muted
           playsInline
           preload="metadata"
         />
-      </div>
+      </Link>
     )
   }
 
   return (
-    <figure className="relative aspect-[4/3] overflow-hidden border-y-2 border-border">
-      <Image
-        src={slide.url}
-        alt={name}
-        fill
-        sizes="(max-width: 768px) 100vw, 430px"
-        className="object-cover"
-      />
-    </figure>
+    <Link href={href} className="block" aria-label={name}>
+      <figure className="relative aspect-[4/3] overflow-hidden border-y-2 border-border">
+        <Image
+          src={slide.url}
+          alt={name}
+          fill
+          sizes="(max-width: 768px) 100vw, 430px"
+          className="object-cover"
+        />
+      </figure>
+    </Link>
   )
 }

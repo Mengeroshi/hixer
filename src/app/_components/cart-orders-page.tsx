@@ -244,108 +244,115 @@ function CartPanels({
                     return (
                       <li
                         key={`${item.slug}-${item.variant ?? ""}-${(item.extras ?? []).join(",")}`}
-                        className={`flex gap-3 rounded-2xl border-2 border-border p-3 ${formSectionClass(index)}`}
+                        className={`rounded-2xl border-2 border-border p-3 ${formSectionClass(index)}`}
                       >
-                        <div className="relative size-16 shrink-0 overflow-hidden rounded-xl border-2 border-border bg-surface-5">
-                          {item.image ? (
-                            <Image
-                              src={item.image}
-                              alt={item.name}
-                              fill
-                              sizes="64px"
-                              className="object-cover"
-                            />
-                          ) : (
-                            <span className="grid size-full place-items-center text-xs font-heading">
-                              {item.name.slice(0, 1)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-heading">{item.name}</p>
-                          {item.variant ? (
-                            <p className="mt-1 text-xs">
-                              <span className="text-foreground/60">
-                                Variante{" "}
+                        <Link
+                          href={`/mixes/${item.slug}`}
+                          className="flex gap-3"
+                        >
+                          <div className="relative size-16 shrink-0 overflow-hidden rounded-xl border-2 border-border bg-surface-5">
+                            {item.image ? (
+                              <Image
+                                src={item.image}
+                                alt={item.name}
+                                fill
+                                sizes="64px"
+                                className="object-cover"
+                              />
+                            ) : (
+                              <span className="grid size-full place-items-center text-xs font-heading">
+                                {item.name.slice(0, 1)}
                               </span>
-                              <span className="font-heading">{item.variant}</span>
-                            </p>
-                          ) : null}
-                          {item.extras && item.extras.length > 0 ? (
-                            <ul className="mt-1 flex flex-wrap gap-1.5">
-                              {item.extras.map((extra, extraIndex) => (
-                                <li
-                                  key={extra}
-                                  className={`inline-flex w-fit rounded-lg border-2 border-border px-2 py-0.5 text-xs font-heading ${formSectionClass(extraIndex + 1)}`}
-                                >
-                                  {extra}
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                          <p className="mt-1 text-sm font-heading">
-                            {formatMoney(lineTotal)}
-                          </p>
-                          <div className="mt-2 flex items-center gap-2">
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="neutral"
-                              aria-label="Decrease quantity"
-                              className="bg-surface-5!"
-                              onClick={() => {
-                                setStoreCartItemQuantity(
-                                  cart.storeSlug,
-                                  item,
-                                  item.quantity - 1,
-                                )
-                                onChange()
-                              }}
-                            >
-                              {item.quantity <= 1 ? (
-                                <Trash2 className="size-3.5" />
-                              ) : (
-                                <Minus className="size-3.5" />
-                              )}
-                            </Button>
-                            <span className="min-w-6 text-center text-sm font-heading">
-                              {item.quantity}
-                            </span>
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="neutral"
-                              aria-label="Increase quantity"
-                              className="bg-surface-5!"
-                              onClick={() => {
-                                setStoreCartItemQuantity(
-                                  cart.storeSlug,
-                                  item,
-                                  item.quantity + 1,
-                                )
-                                onChange()
-                              }}
-                            >
-                              <Plus className="size-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="neutral"
-                              aria-label="Remove line"
-                              className="bg-surface-4! ml-auto"
-                              onClick={() => {
-                                setStoreCartItemQuantity(
-                                  cart.storeSlug,
-                                  item,
-                                  0,
-                                )
-                                onChange()
-                              }}
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
+                            )}
                           </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-heading">{item.name}</p>
+                            {item.variant ? (
+                              <p className="mt-1 text-xs">
+                                <span className="text-foreground/60">
+                                  Variante{" "}
+                                </span>
+                                <span className="font-heading">
+                                  {item.variant}
+                                </span>
+                              </p>
+                            ) : null}
+                            {item.extras && item.extras.length > 0 ? (
+                              <ul className="mt-1 flex flex-wrap gap-1.5">
+                                {item.extras.map((extra, extraIndex) => (
+                                  <li
+                                    key={extra}
+                                    className={`inline-flex w-fit rounded-lg border-2 border-border px-2 py-0.5 text-xs font-heading ${formSectionClass(extraIndex + 1)}`}
+                                  >
+                                    {extra}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : null}
+                            <p className="mt-1 text-sm font-heading">
+                              {formatMoney(lineTotal)}
+                            </p>
+                          </div>
+                        </Link>
+                        <div className="mt-2 flex items-center gap-2">
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="neutral"
+                            aria-label="Decrease quantity"
+                            className="bg-surface-5!"
+                            onClick={() => {
+                              setStoreCartItemQuantity(
+                                cart.storeSlug,
+                                item,
+                                item.quantity - 1,
+                              )
+                              onChange()
+                            }}
+                          >
+                            {item.quantity <= 1 ? (
+                              <Trash2 className="size-3.5" />
+                            ) : (
+                              <Minus className="size-3.5" />
+                            )}
+                          </Button>
+                          <span className="min-w-6 text-center text-sm font-heading">
+                            {item.quantity}
+                          </span>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="neutral"
+                            aria-label="Increase quantity"
+                            className="bg-surface-5!"
+                            onClick={() => {
+                              setStoreCartItemQuantity(
+                                cart.storeSlug,
+                                item,
+                                item.quantity + 1,
+                              )
+                              onChange()
+                            }}
+                          >
+                            <Plus className="size-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="neutral"
+                            aria-label="Remove line"
+                            className="bg-surface-4! ml-auto"
+                            onClick={() => {
+                              setStoreCartItemQuantity(
+                                cart.storeSlug,
+                                item,
+                                0,
+                              )
+                              onChange()
+                            }}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
                         </div>
                       </li>
                     )
