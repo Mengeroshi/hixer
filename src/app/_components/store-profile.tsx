@@ -3,12 +3,17 @@
 import Image from "next/image"
 import Link from "next/link"
 import { useState } from "react"
-import { Plus, UserRound } from "lucide-react"
+import { ChevronRight, Plus, UserRound } from "lucide-react"
 
 import { AppBottomNav } from "~/app/_components/app-bottom-nav"
 import { ProfileAvatar } from "~/app/_components/profile-avatar"
 import { StoreFollowButton } from "~/app/_components/store-follow-button"
-import { notify, useHasMounted } from "~/app/_components/start-shared"
+import {
+  formSectionClass,
+  notify,
+  useHasMounted,
+} from "~/app/_components/start-shared"
+import { Badge } from "~/components/ui/badge"
 import { Button, buttonVariants } from "~/components/ui/button"
 import {
   DropdownMenu,
@@ -18,6 +23,7 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { Empty, EmptyTitle } from "~/components/ui/empty"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
+import { cn } from "~/lib/utils"
 import { formatMoney } from "~/lib/cart"
 import { kitchenStatusLabel } from "~/lib/kitchen"
 import { signOutAction } from "~/server/auth/actions"
@@ -77,6 +83,7 @@ type HistoryRow = {
   paidAt: Date | string | null
   title: string
   subtitle: string
+  avatarName: string
 }
 
 function asOrderItems(value: unknown): OrderItem[] {
@@ -184,52 +191,99 @@ function HistoryList({ rows }: { rows: HistoryRow[] }) {
     <ul className="space-y-3">
       {rows.map((order) => {
         const items = asOrderItems(order.items)
-        const itemCount = items.reduce((total, item) => total + item.quantity, 0)
-        const preview = items
-          .slice(0, 2)
-          .map((item) => item.name)
-          .join(" · ")
         const href = `/operation-success/${order.id}`
         const paidLabel = formatPaidAt(order.paidAt)
-        const body = (
-          <>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate font-heading">{order.title}</p>
-                {order.subtitle ? (
-                  <p className="mt-1 text-xs text-foreground/70">{order.subtitle}</p>
-                ) : null}
-                {order.kitchenStatus ? (
-                  <p className="mt-1 text-xs font-heading">
-                    {kitchenStatusLabel(order.kitchenStatus)}
-                  </p>
-                ) : null}
-              </div>
-              <div className="text-right">
-                <p className="font-heading">{formatMoney(order.amount)}</p>
-                <p className="mt-1 text-xs font-heading uppercase">{order.status}</p>
-              </div>
-            </div>
-            <p className="mt-3 text-sm text-foreground/80">
-              {preview || order.description || "Order"}
-              {items.length > 2 ? "…" : ""}
-            </p>
-            <p className="mt-2 text-xs text-foreground/60">
-              {itemCount > 0 ? `${itemCount} items` : null}
-              {itemCount > 0 && paidLabel ? " · " : null}
-              {paidLabel}
-              {!paidLabel && order.numRef ? `Ref ${order.numRef}` : null}
-            </p>
-          </>
-        )
+        const kitchenLabel = order.kitchenStatus
+          ? kitchenStatusLabel(order.kitchenStatus)
+          : null
+        const previewItems = items.slice(0, 3)
+        const extraCount = Math.max(0, items.length - previewItems.length)
+        const when =
+          paidLabel ??
+          (order.numRef ? `Ref ${order.numRef}` : null)
 
         return (
           <li key={order.id}>
             <Link
               href={href}
-              className="block rounded-2xl border-2 border-border bg-surface-5 p-4 shadow-shadow"
+              className="block overflow-hidden rounded-2xl border-2 border-border bg-secondary-background shadow-shadow transition-transform hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none"
             >
-              {body}
+              <div className="flex items-center gap-3 border-b-2 border-border bg-surface-4! px-3 py-3">
+                <ProfileAvatar
+                  name={order.avatarName}
+                  alt={order.title}
+                  size={40}
+                  className="size-10!"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-heading">{order.title}</p>
+                  {order.subtitle ? (
+                    <p className="mt-0.5 truncate text-xs text-foreground/70">
+                      {order.subtitle}
+                    </p>
+                  ) : null}
+                  {when ? (
+                    <p className="mt-0.5 truncate text-xs text-foreground/70">
+                      {when}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="rounded-xl border-2 border-border bg-surface-2! px-2.5 py-1 text-sm font-heading shadow-shadow">
+                    {formatMoney(order.amount)}
+                  </span>
+                  <span className="inline-flex size-8 items-center justify-center rounded-base border-2 border-border bg-surface-2! shadow-shadow">
+                    <ChevronRight className="size-4" aria-hidden />
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-border bg-surface-1! px-3 py-2">
+                {kitchenLabel ? (
+                  <Badge
+                    variant="neutral"
+                    className="bg-surface-3! text-foreground shadow-shadow"
+                  >
+                    {kitchenLabel}
+                  </Badge>
+                ) : null}
+                <Badge
+                  variant="neutral"
+                  className="bg-surface-5! text-foreground uppercase shadow-shadow"
+                >
+                  {order.status}
+                </Badge>
+              </div>
+
+              <div className="bg-surface-5! px-3 py-3">
+                {previewItems.length > 0 ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {previewItems.map((item, itemIndex) => (
+                      <li
+                        key={`${item.slug}-${itemIndex}`}
+                        className={cn(
+                          "inline-flex max-w-full items-center gap-1 rounded-lg border-2 border-border px-2 py-1 text-xs font-heading shadow-shadow",
+                          formSectionClass(itemIndex),
+                        )}
+                      >
+                        <span className="truncate">{item.name}</span>
+                        <span className="shrink-0 text-foreground/70">
+                          ×{item.quantity}
+                        </span>
+                      </li>
+                    ))}
+                    {extraCount > 0 ? (
+                      <li className="inline-flex rounded-lg border-2 border-border bg-surface-4! px-2 py-1 text-xs font-heading shadow-shadow">
+                        +{extraCount}
+                      </li>
+                    ) : null}
+                  </ul>
+                ) : (
+                  <p className="rounded-xl border-2 border-border bg-surface-4! px-3 py-2 text-sm">
+                    {order.description || "Order"}
+                  </p>
+                )}
+              </div>
             </Link>
           </li>
         )
@@ -322,6 +376,7 @@ export function StoreProfile({
         paidAt: order.paidAt,
         title: order.buyerName,
         subtitle: "",
+        avatarName: order.buyerName,
       }))
     : (ordersQuery.data ?? []).map((order) => ({
         id: order.id,
@@ -336,6 +391,7 @@ export function StoreProfile({
         paidAt: order.paidAt,
         title: order.storeName,
         subtitle: order.storeHandle,
+        avatarName: order.storeHandle.replace(/^@/, "").trim() || order.storeName,
       }))
 
   return (
