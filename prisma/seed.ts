@@ -58,6 +58,41 @@ function slugify(name: string) {
 
 const defaultPayout = DEFAULT_PAYOUT
 
+/** Known-good UploadThing mix photos used when a recipe has no image. */
+const FALLBACK_MIX_IMAGES = [
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVtgyN2fjhPC1jWT5JZxHasNlGuXi0cI27rnYM",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVghxNua1vtm53EkAsJ9p7ZTexMcWzihDfCOQ4",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVN83SQ5BHIE1UGt6vXVouYQjscyk0znMhgqLD",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkV4ofm3uGN97C6bd510slMQyJ2zxEOPFfWckDm",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVIccKTDvOPHphkWnQsTc5vMaerGgBzlwtjKq8",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVvNFNcVxhRAXQtbra1qf9Ipc4NUJoOsdlV7m3",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVFWUplU93LwOMtnY0bdrBzSmP7UIGpajHqxh6",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVHcckDajo8pNMQySsK73wGkPZX1O4r6FcHjmU",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVSBEq1T0eiQ4VhvbBL7Rq12ty5JA8OUMkWmKT",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVnkFj1m6VxJQzo7iSrbYTnUBFG2kEZ6RcDpHu",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkV0iyIlfRspuThUS6BW71fctCQkRY04oqmH9z2",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkV3OOGEjfbUkVzFltDWMpJdH8iYZ1IgX5EPw0s",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVLDjGO0SocIa4hJXAqUO3zrTem0f7MBi1NGkQ",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVBUdFM4Z6UVIkcEL4Neo5qiw9zHpgWxM2tdyY",
+  "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVWtvtX8keso2nwmWvfR5T0QEazN6j7qlUtVL8",
+] as const
+
+function pickMixImage(seed: string, preferred?: string) {
+  const trimmed = preferred?.trim() ?? ""
+  if (trimmed) {
+    return trimmed
+  }
+  let hash = 0
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
+  }
+  return FALLBACK_MIX_IMAGES[hash % FALLBACK_MIX_IMAGES.length]!
+}
+
+function imageMedia(url: string) {
+  return [{ type: "image" as const, url }]
+}
+
 const stores = [
   {
     slug: "afterglow",
@@ -728,9 +763,8 @@ async function seedStore(entry: (typeof stores)[number]) {
             price: extra.price,
           })) as MixExtra[])
         : ([] as MixExtra[])
-    const media = recipe.image
-      ? [{ type: "image" as const, url: recipe.image }]
-      : []
+    const image = pickMixImage(slug, recipe.image)
+    const media = imageMedia(image)
     const price =
       variants.length > 0
         ? priceDisplayFromVariants(variants, recipe.price)
@@ -739,7 +773,7 @@ async function seedStore(entry: (typeof stores)[number]) {
       name: recipe.name,
       kind: recipe.kind,
       price,
-      image: recipe.image,
+      image,
       media,
       variants,
       extras,
@@ -888,11 +922,13 @@ async function seedGuestMixes(authorId: string, storeId: string) {
 
   const created = []
   for (const mix of guestMixes) {
+    const image = pickMixImage(mix.slug, mix.image)
     const data = {
       name: mix.name,
       kind: mix.kind,
       price: mix.price,
-      image: mix.image,
+      image,
+      media: imageMedia(image),
       description: mix.description,
       ingredients: [...mix.ingredients],
       preparation: [...mix.preparation],
@@ -916,6 +952,43 @@ async function seedGuestMixes(authorId: string, storeId: string) {
   return created
 }
 
+/** Fill any leftover mixes (manual creates, old seed rows) that still lack a photo. */
+async function ensureEveryMixHasImage() {
+  const rows = await db.mix.findMany({
+    select: { id: true, slug: true, image: true, media: true },
+  })
+
+  let filled = 0
+  for (const row of rows) {
+    const image = String(row.image ?? "").trim()
+    const media = Array.isArray(row.media) ? row.media : []
+    const mediaOk = media.some(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        "url" in item &&
+        typeof (item as { url?: unknown }).url === "string" &&
+        String((item as { url: string }).url).trim().length > 0,
+    )
+
+    if (image && mediaOk) {
+      continue
+    }
+
+    const nextImage = pickMixImage(row.slug, image || undefined)
+    await db.mix.update({
+      where: { id: row.id },
+      data: {
+        image: nextImage,
+        media: imageMedia(nextImage),
+      },
+    })
+    filled += 1
+  }
+
+  return filled
+}
+
 async function main() {
   const createdStores = []
   for (const entry of stores) {
@@ -934,12 +1007,15 @@ async function main() {
       ? await seedGuestMixes(mina.id, afterglow.storeId)
       : []
 
+  const imagesFilled = await ensureEveryMixHasImage()
+
   console.log(
     JSON.stringify(
       {
         stores: createdStores,
         customers: createdCustomers,
         guestAuthored,
+        imagesFilled,
       },
       null,
       2,

@@ -298,7 +298,7 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
 
   if (!hydrated) {
     return (
-      <div className="bg-secondary-background min-h-dvh text-foreground">
+      <div className="bg-background min-h-dvh text-foreground">
         <div className="mx-auto flex h-dvh w-full max-w-[430px] items-center justify-center bg-surface-3">
           <p className="text-sm text-foreground/70">Cargando…</p>
         </div>
@@ -307,7 +307,7 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
   }
 
   return (
-    <div className="bg-secondary-background min-h-dvh text-foreground">
+    <div className="bg-background min-h-dvh text-foreground">
       <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-3">
         <header className="border-border flex items-center gap-3 border-b-2 bg-surface-4 px-4 py-4">
           <Link

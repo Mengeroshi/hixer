@@ -10,6 +10,6 @@ for (const file of [".env", ".env.local"]) {
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
-    seed: "node --experimental-strip-types prisma/seed.ts",
+    seed: "pnpm dlx tsx prisma/seed.ts",
   },
 });
