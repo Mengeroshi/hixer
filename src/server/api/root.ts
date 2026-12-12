@@ -2,6 +2,7 @@ import { cartRouter } from "~/server/api/routers/cart";
 import { checkoutRouter } from "~/server/api/routers/checkout";
 import { mixRouter } from "~/server/api/routers/mix";
 import { postRouter } from "~/server/api/routers/post";
+import { searchRouter } from "~/server/api/routers/search";
 import { storeRouter } from "~/server/api/routers/store";
 import { userRouter } from "~/server/api/routers/user";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
@@ -18,6 +19,7 @@ export const appRouter = createTRPCRouter({
   mix: mixRouter,
   checkout: checkoutRouter,
   cart: cartRouter,
+  search: searchRouter,
 });
 
 // export type definition of API

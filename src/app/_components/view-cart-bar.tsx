@@ -35,6 +35,8 @@ function hasBottomNav(pathname: string) {
   return (
     pathname === "/" ||
     pathname === "/profile" ||
+    pathname === "/search" ||
+    pathname.startsWith("/u/") ||
     pathname.startsWith("/payment/") ||
     pathname.startsWith("/operation-success/") ||
     /^\/stores\/[^/]+$/.test(pathname)

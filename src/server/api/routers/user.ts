@@ -4,7 +4,11 @@ import { z } from "zod";
 
 import { isStartPhone } from "~/lib/phone";
 import { assertPhoneAvailable } from "~/server/account-phone";
-import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import {
+  createTRPCRouter,
+  protectedProcedure,
+  publicProcedure,
+} from "~/server/api/trpc";
 import { storeProfilePicture } from "~/server/profile-image";
 
 const explorerInput = z.object({
@@ -54,6 +58,47 @@ export const userRouter = createTRPCRouter({
       points: user.points,
     };
   }),
+
+  byUsername: publicProcedure
+    .input(z.object({ username: z.string().trim().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const username = input.username.replace(/^@/, "").trim().toLowerCase();
+      if (!username) {
+        return null;
+      }
+
+      const user = await ctx.db.user.findFirst({
+        where: {
+          username,
+          isStore: false,
+        },
+        select: {
+          username: true,
+          name: true,
+          image: true,
+          authoredMixes: {
+            orderBy: { createdAt: "desc" },
+            take: 30,
+            select: {
+              slug: true,
+              name: true,
+              image: true,
+            },
+          },
+        },
+      });
+
+      if (!user?.username) {
+        return null;
+      }
+
+      return {
+        username: user.username,
+        name: user.name?.trim() ? user.name.trim() : "",
+        image: user.image ?? null,
+        mixes: user.authoredMixes,
+      };
+    }),
 
   search: protectedProcedure
     .input(

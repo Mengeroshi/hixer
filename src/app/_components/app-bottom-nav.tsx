@@ -6,7 +6,7 @@ import { House, Plus, Search, UserRound } from "lucide-react"
 
 const nav = [
   { label: "Home", icon: House, tone: "text-surface-1", href: "/" },
-  { label: "Search", icon: Search, tone: "text-surface-3" },
+  { label: "Search", icon: Search, tone: "text-surface-3", href: "/search" },
   { label: "Add", icon: Plus, tone: "text-surface-2" },
   { label: "Profile", icon: UserRound, tone: "text-surface-4", href: "/profile" },
 ] as const
@@ -20,6 +20,9 @@ export function AppBottomNav() {
         const Icon = item.icon
         const current =
           ("href" in item && item.href === "/" && pathname === "/") ||
+          ("href" in item &&
+            item.href === "/search" &&
+            (pathname === "/search" || pathname.startsWith("/u/"))) ||
           ("href" in item &&
             item.href === "/profile" &&
             (pathname === "/profile" || pathname.startsWith("/profile/"))) ||
