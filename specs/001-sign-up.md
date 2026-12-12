@@ -129,7 +129,7 @@ Empty: the default switch and the two buttons. Error: an Alert on peach (`bg-sur
 
 `/start` is a protected server page, `src/app/start/page.tsx`. It requires a session. This spec renders an empty shell. The next spec replaces that body with the form. A signed-out request is sent to `/login?callbackUrl=/start`.
 
-`/login` only signs in. The header is always first: "Hixy", then "Sign in to follow stores, save mixes, or run your own shop." There is no role switch on this page.
+`/login` only signs in. The header is always first: `HixyBrand` (mascot + "Hixy"), then "Sign in to follow stores, save mixes, or run your own shop." There is no role switch on this page.
 
 Add a pink "Google" button with the same mark. The email field is always on the form, on a peach fill. The password field appears only when the address matches a normal email (`name@domain.tld`). `mina@` stays hidden. This is a shape check, not a lookup of whether the account exists. Sign in starts with an empty email. Typing `mina@hixy.local` fills the password with `mina12345`. The submit button says "Sign in" and is green. An error sits in a lilac box (`bg-surface-4`).
 
@@ -165,6 +165,7 @@ The provider callback is `http://localhost:3000/api/auth/callback/google`. Add o
 - [ ] With provider keys set, Google from `/sign-up` as a seller opens `/start` and `Account.provider` is `google`.
 - [ ] That same Google user, signing in again from `/sign-up` with the explorer option, stays `isStore: true` and opens `/profile`.
 - [ ] `/login` is a blue column with a lilac title. The password stays hidden until the email is a normal address. `mina@hixy.local` shows the password filled with `mina12345`.
+- [x] `/login` and `/sign-up` show the Hixy mascot beside "Hixy"; sign-up still shows "Registrate."
 - [ ] "No account yet? Create one" opens `/sign-up`. "Back to Hixy" opens `/`. Google and email are the only methods on both pages.
 - [ ] `/login` signs in with Google, and email sign-in still opens the login callback, which defaults to `/profile`.
 - [ ] A signed-out visit to `/start` opens `/login?callbackUrl=/start`.
@@ -184,5 +185,9 @@ The provider callback is `http://localhost:3000/api/auth/callback/google`. Add o
 ## ❓ Open questions
 
 None.
+
+## Deltas
+
+- `/login` and `/sign-up` headers use shared `HixyBrand` (`/hixy-logo.png` with white removed + "Hixy"). Sign-up keeps "Registrate." under the brand.
 
 Left out of scope: the fields on `/start`, linking a Google account to an existing password user, and the colors on the feed, cart, mix, and payment screens. `/start` is an empty protected page until the next spec.
