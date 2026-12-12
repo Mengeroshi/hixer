@@ -1,5 +1,6 @@
 import { AppBottomNav } from "~/app/_components/app-bottom-nav"
 import { FeedPost } from "~/app/_components/feed-post"
+import { HixyBrand } from "~/app/_components/hixy-brand"
 import {
   Empty,
   EmptyDescription,
@@ -49,9 +50,9 @@ export function HomeFeed({
     <div className="bg-background min-h-dvh text-foreground">
       <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-3">
         <div className="flex-1 overflow-y-auto pb-28">
-          <header className="border-border bg-surface-4 sticky top-0 z-10 border-b-2 px-4 py-4">
-            <h1 className="text-center text-xl font-heading tracking-tight">
-              Hixy
+          <header className="border-border bg-surface-4 sticky top-0 z-10 border-b-2 px-4 py-3">
+            <h1 className="flex justify-center">
+              <HixyBrand />
             </h1>
           </header>
 

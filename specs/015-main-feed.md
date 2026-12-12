@@ -119,6 +119,7 @@ Empty: existing empty state, Spanish copy "Aún no hay mixes" / "Cuando las tien
 - [x] No save control. Own store never shows Seguir.
 - [x] Store profile shows Seguir next to Share; Followers / Following are live Follow counts.
 - [x] Feed media opens `/mixes/[slug]`; price range shows as a bottom-right badge on the media.
+- [x] Home header shows the Hixy mascot logo beside the word Hixy.
 
 ## 🧭 Decisions
 
@@ -140,3 +141,4 @@ None.
 - Siguiendo on the store profile matches Share profile styling (`noShadow`, `bg-surface-1`).
 - Feed media (photo / empty) links to `/mixes/[slug]`; carousel prev/next stay above the link.
 - Price (variant range from `mix.price`) shows on the media as a bottom-right badge.
+- Home header uses `HixyBrand` (transparent `/hixy-logo.png` + "Hixy"), not plain text.

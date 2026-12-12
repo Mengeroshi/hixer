@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { HixyBrand } from "~/app/_components/hixy-brand";
 import { LoginForm } from "~/app/_components/login-form";
 import { auth } from "~/server/auth";
 
@@ -44,7 +45,9 @@ export default async function LoginPage({
     <div className="bg-background text-foreground min-h-dvh">
       <div className="bg-surface-3 mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-y-auto px-4 pt-8 pb-6">
         <header className="border-border bg-surface-4! shadow-shadow rounded-base mb-8 border-2 px-4 py-4">
-          <h1 className="font-heading text-3xl">Hixy</h1>
+          <h1>
+            <HixyBrand textClassName="text-3xl" />
+          </h1>
           <p className="mt-2 text-sm">
             Sign in to follow stores, save mixes, or run your own shop.
           </p>
