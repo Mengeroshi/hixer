@@ -105,7 +105,7 @@ export function SearchPage() {
     searching && !loading && !errored && stores.length === 0 && users.length === 0
 
   return (
-    <div className="bg-secondary-background min-h-dvh text-foreground">
+    <div className="bg-background min-h-dvh text-foreground">
       <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-3">
         <div className="flex-1 overflow-y-auto pb-28">
           <header className="border-border bg-surface-4 sticky top-0 z-10 border-b-2 px-4 py-4">

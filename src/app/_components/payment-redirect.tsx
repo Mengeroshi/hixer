@@ -25,7 +25,7 @@ export function PaymentRedirect({
   const missing = orderQuery.isSuccess && orderQuery.data === null
 
   return (
-    <div className="bg-secondary-background min-h-dvh text-foreground">
+    <div className="bg-background min-h-dvh text-foreground">
       <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col items-center justify-center bg-surface-5 px-4">
         {orderQuery.isLoading ? (
           <p className="font-heading">Cargando…</p>

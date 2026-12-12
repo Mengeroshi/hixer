@@ -92,7 +92,7 @@ export function formSectionClass(index: number) {
 
 export function StartShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-secondary-background text-foreground min-h-dvh">
+    <div className="bg-background text-foreground min-h-dvh">
       <div className="bg-surface-3 mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden px-4 pt-6 pb-8">
         {children}
       </div>

@@ -395,7 +395,7 @@ export function StoreProfile({
       }))
 
   return (
-    <div className="bg-secondary-background min-h-dvh text-foreground">
+    <div className="bg-background min-h-dvh text-foreground">
       <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col bg-surface-3">
         <div className="flex-1 overflow-y-auto px-4 pb-28">
           <header className="border-border bg-surface-4 -mx-4 grid grid-cols-[1fr_auto_1fr] items-center border-b-2 px-4 py-4">

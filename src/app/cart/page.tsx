@@ -8,7 +8,7 @@ export default async function CartPage() {
   return (
     <Suspense
       fallback={
-        <div className="bg-secondary-background min-h-dvh text-foreground">
+        <div className="bg-background min-h-dvh text-foreground">
           <div className="mx-auto h-dvh w-full max-w-[430px] bg-surface-3" />
         </div>
       }
