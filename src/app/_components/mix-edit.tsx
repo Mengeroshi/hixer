@@ -12,6 +12,15 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "~/components/ui/accordion"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Field, FieldError } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
@@ -1250,11 +1259,17 @@ function MixEditForm({ mix }: { mix: MixDetailData }) {
   const [errors, setErrors] = useState<Record<number, string>>({})
   const [mediaError, setMediaError] = useState<string>()
   const [saving, setSaving] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const dirty = draftFingerprint(draft) !== draftFingerprint(initialDraft)
   const { startUpload } = useUploadThing("mixImage")
   const update = api.mix.update.useMutation({
     onSuccess: () => router.push(`/mixes/${mix.slug}`),
     onError: (mutationError) => notify("error", mutationError.message),
+  })
+  const remove = api.mix.delete.useMutation({
+    onSuccess: () => router.push("/profile"),
+    onError: (mutationError) =>
+      notify("error", mutationError.message || "No se pudo eliminar el mix."),
   })
 
   async function submit() {
@@ -1300,13 +1315,15 @@ function MixEditForm({ mix }: { mix: MixDetailData }) {
     )
   }
 
+  const busy = saving || update.isPending || remove.isPending
+
   return (
     <StartShell>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         <CornerActions
           backHref={`/mixes/${mix.slug}`}
-          pending={saving || update.isPending}
-          confirmDisabled={!dirty}
+          pending={busy}
+          confirmDisabled={!dirty || remove.isPending}
           onConfirm={() => void submit()}
         />
         {mounted ? (
@@ -1329,6 +1346,44 @@ function MixEditForm({ mix }: { mix: MixDetailData }) {
           />
         ) : null}
       </div>
+
+      <div className="shrink-0 pt-4">
+        <Button
+          type="button"
+          className="bg-surface-1! h-12 w-full"
+          disabled={remove.isPending}
+          onClick={() => setDeleteOpen(true)}
+        >
+          Eliminar mix
+        </Button>
+      </div>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent className="bg-surface-5">
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar este mix?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se borra del perfil y del feed. Los pedidos ya pagados no cambian.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="bg-surface-4!"
+              disabled={remove.isPending}
+            >
+              Cancelar
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              className="bg-surface-1!"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate({ slug: mix.slug })}
+            >
+              Eliminar
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </StartShell>
   )
 }
