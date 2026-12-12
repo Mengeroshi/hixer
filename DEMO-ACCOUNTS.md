@@ -11,6 +11,9 @@ Passwords for **seed** accounts are reset whenever you run `pnpm db:seed` (`pris
 | Afterglow | `afterglow@hixy.local` | `afterglow1` | `@afterglow.scoop` | `/stores/afterglow` |
 | Moonbeam | `moonbeam@hixy.local` | `moonbeam1` | `@moonbeam.cup` | `/stores/moonbeam` |
 | Velvet Cone | `velvetcone@hixy.local` | `velvetcone1` | `@velvet.cone` | `/stores/velvet-cone` |
+| El Moro | `elmoro@hixy.local` | `elmoro1` | `@elmoro.churro` | `/stores/el-moro` |
+| Nevería Roxy | `roxy@hixy.local` | `roxy1` | `@roxy.nieve` | `/stores/roxy` |
+| La Michoacana | `michoacana@hixy.local` | `michoacana1` | `@michoacana.nieve` | `/stores/michoacana` |
 
 ## Seed shoppers
 

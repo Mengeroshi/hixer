@@ -1,9 +1,46 @@
+import { readFile } from "node:fs/promises"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { hash } from "bcryptjs"
+import { UTApi, UTFile } from "uploadthing/server"
 import { PrismaClient } from "../generated/prisma/index.js"
 import { recipes, shop } from "../src/data/afterglow.ts"
 import { DEFAULT_PAYOUT } from "../src/lib/payout.ts"
 
 const db = new PrismaClient()
+const seedRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+
+async function resolveOwnerImage(localPath: string | undefined, slug: string) {
+  if (!localPath) {
+    return undefined
+  }
+
+  const token = process.env.UPLOADTHING_TOKEN
+  if (!token) {
+    return localPath
+  }
+
+  try {
+    const abs = path.join(seedRoot, "public", localPath.replace(/^\//, ""))
+    const bytes = await readFile(abs)
+    const utapi = new UTApi({ token })
+    const file = new UTFile([bytes], path.basename(abs), {
+      type: "image/jpeg",
+      customId: `store-avatar-${slug}`,
+    })
+    const result = await utapi.uploadFiles(file)
+    if (result.error || !result.data) {
+      console.warn(
+        `avatar ${slug}: ${result.error?.message ?? "upload failed"}; using ${localPath}`,
+      )
+      return localPath
+    }
+    return result.data.ufsUrl ?? result.data.url ?? localPath
+  } catch (error) {
+    console.warn(`avatar ${slug}: ${String(error)}; using ${localPath}`)
+    return localPath
+  }
+}
 
 function slugify(name: string) {
   const base = name
@@ -107,10 +144,252 @@ const stores = [
       },
     ],
   },
+  {
+    slug: "el-moro",
+    email: "elmoro@hixy.local",
+    password: "elmoro1",
+    name: "El Moro",
+    handle: "@elmoro.churro",
+    bio: "Churros and chocolate since 1935 — Centro Histórico classic, now on Hixy.",
+    followers: "48k",
+    following: 12,
+    phone: "5555120896",
+    city: "Ciudad de México",
+    state: "CDMX",
+    country: "México",
+    locale: "es",
+    image: "/stores/el-moro.jpg",
+    ...defaultPayout,
+    recipes: [
+      {
+        name: "Churro clásico",
+        kind: "Churro",
+        slug: "el-moro-churro-clasico",
+        price: "$45",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVvNFNcVxhRAXQtbra1qf9Ipc4NUJoOsdlV7m3",
+        description:
+          "Pipe of hot dough fried until crisp, rolled in cinnamon sugar. The Centro order since forever.",
+        ingredients: [
+          "Flour",
+          "Water",
+          "Salt",
+          "Cinnamon",
+          "Cane sugar",
+          "Oil",
+        ],
+        preparation: [
+          "Pipe the dough into hot oil.",
+          "Fry until golden and hollow inside.",
+          "Toss in cinnamon sugar and serve hot.",
+        ],
+        tags: ["Churro", "Clásico", "House"],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Chocolate español",
+        kind: "Drink",
+        slug: "el-moro-chocolate-espanol",
+        price: "$55",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVHcckDajo8pNMQySsK73wGkPZX1O4r6FcHjmU",
+        description:
+          "Thick drinking chocolate meant for dipping churros — dense, bitter-sweet, and hot.",
+        ingredients: ["Cacao", "Milk", "Sugar", "Cinnamon"],
+        preparation: [
+          "Melt cacao into warm milk.",
+          "Whisk until thick enough to coat a spoon.",
+          "Pour into a cup and serve with churros.",
+        ],
+        tags: ["Chocolate", "Drink", "House"],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Churro relleno de cajeta",
+        kind: "Churro",
+        slug: "el-moro-churro-cajeta",
+        price: "$65",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVLDjGO0SocIa4hJXAqUO3zrTem0f7MBi1NGkQ",
+        description:
+          "Crisp churro filled with goat-milk cajeta, finished with a light sugar dust.",
+        ingredients: ["Churro dough", "Cajeta", "Sugar", "Cinnamon"],
+        preparation: [
+          "Fry the churro hollow.",
+          "Pipe warm cajeta into the center.",
+          "Dust with sugar and serve.",
+        ],
+        tags: ["Churro", "Cajeta", "House"],
+        available: true,
+        house: true,
+      },
+    ],
+  },
+  {
+    slug: "roxy",
+    email: "roxy@hixy.local",
+    password: "roxy1",
+    name: "Nevería Roxy",
+    handle: "@roxy.nieve",
+    bio: "Helados and nieves since 1946 — Condesa scoops, family recipes.",
+    followers: "12k",
+    following: 28,
+    phone: "5552861258",
+    city: "Ciudad de México",
+    state: "CDMX",
+    country: "México",
+    locale: "es",
+    image: "/stores/roxy.jpg",
+    ...defaultPayout,
+    recipes: [
+      {
+        name: "Nieve de limón",
+        kind: "Nieve",
+        slug: "roxy-nieve-limon",
+        price: "$50",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkV0iyIlfRspuThUS6BW71fctCQkRY04oqmH9z2",
+        description:
+          "Water-based lemon ice — bright, tart, and the flavor that started it all on the Cine Roxy porch.",
+        ingredients: ["Lemon juice", "Water", "Sugar", "Lemon zest"],
+        preparation: [
+          "Mix lemon juice, zest, sugar, and water.",
+          "Freeze while churning until light and icy.",
+          "Scoop and serve.",
+        ],
+        tags: ["Nieve", "Limón", "House"],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Helado de mamey",
+        kind: "Ice cream",
+        slug: "roxy-helado-mamey",
+        price: "$60",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVnkFj1m6VxJQzo7iSrbYTnUBFG2kEZ6RcDpHu",
+        description:
+          "Creamy mamey ice cream — soft orange flesh, milk base, and a quiet sweetness.",
+        ingredients: ["Mamey", "Milk", "Cream", "Sugar"],
+        preparation: [
+          "Blend ripe mamey into a milk and cream base.",
+          "Sweeten and chill.",
+          "Churn until dense and scoopable.",
+        ],
+        tags: ["Helado", "Mamey", "House"],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Helado de cajeta",
+        kind: "Ice cream",
+        slug: "roxy-helado-cajeta",
+        price: "$60",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkV3OOGEjfbUkVzFltDWMpJdH8iYZ1IgX5EPw0s",
+        description:
+          "Milk ice cream swirled with burnt-sugar cajeta — sticky ribbons in every scoop.",
+        ingredients: ["Milk", "Cream", "Cajeta", "Sugar"],
+        preparation: [
+          "Cook a sweet cream base.",
+          "Churn, then fold warm cajeta through.",
+          "Freeze firm and scoop.",
+        ],
+        tags: ["Helado", "Cajeta", "House"],
+        available: true,
+        house: true,
+      },
+    ],
+  },
+  {
+    slug: "michoacana",
+    email: "michoacana@hixy.local",
+    password: "michoacana1",
+    name: "La Michoacana",
+    handle: "@michoacana.nieve",
+    bio: "Paletas, nieves, and fruit cups — the corner-shop Michoacán tradition.",
+    followers: "9.4k",
+    following: 19,
+    phone: "5555337788",
+    city: "Ciudad de México",
+    state: "CDMX",
+    country: "México",
+    locale: "es",
+    image: "/stores/michoacana.jpg",
+    ...defaultPayout,
+    recipes: [
+      {
+        name: "Paleta de mango con chile",
+        kind: "Paleta",
+        slug: "michoacana-paleta-mango-chile",
+        price: "$35",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVFWUplU93LwOMtnY0bdrBzSmP7UIGpajHqxh6",
+        description:
+          "Ripe mango ice on a stick, finished with chile and a pinch of salt.",
+        ingredients: ["Mango", "Sugar", "Chile powder", "Salt", "Lime"],
+        preparation: [
+          "Purée mango with sugar and lime.",
+          "Pour into molds and freeze.",
+          "Dust with chile and salt before serving.",
+        ],
+        tags: ["Paleta", "Mango", "Chile"],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Nieve de guanábana",
+        kind: "Nieve",
+        slug: "michoacana-nieve-guanabana",
+        price: "$45",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVBUdFM4Z6UVIkcEL4Neo5qiw9zHpgWxM2tdyY",
+        description:
+          "Light guanábana water ice — floral, creamy fruit without the heavy dairy.",
+        ingredients: ["Guanábana pulp", "Water", "Sugar", "Lime"],
+        preparation: [
+          "Strain guanábana pulp.",
+          "Sweeten with sugar water and a touch of lime.",
+          "Churn until soft and icy.",
+        ],
+        tags: ["Nieve", "Guanábana", "House"],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Vaso de fresas con crema",
+        kind: "Cup",
+        slug: "michoacana-fresas-con-crema",
+        price: "$55",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVWtvtX8keso2nwmWvfR5T0QEazN6j7qlUtVL8",
+        description:
+          "Chopped strawberries under sweet cream — the afternoon cup from every corner nevería.",
+        ingredients: ["Strawberries", "Sweet cream", "Sugar", "Vanilla"],
+        preparation: [
+          "Macerate strawberries with sugar.",
+          "Whip or pour sweet cream over the fruit.",
+          "Serve cold in a cup.",
+        ],
+        tags: ["Cup", "Strawberry", "Cream"],
+        available: true,
+        house: true,
+      },
+    ],
+  },
 ] as const
 
 async function seedStore(entry: (typeof stores)[number]) {
   const passwordHash = await hash(entry.password, 10)
+  const phone = "phone" in entry ? entry.phone : undefined
+  const city = "city" in entry ? entry.city : undefined
+  const state = "state" in entry ? entry.state : undefined
+  const country = "country" in entry ? entry.country : undefined
+  const locale = "locale" in entry ? entry.locale : undefined
+  const localImage = "image" in entry ? entry.image : undefined
+  const image = await resolveOwnerImage(localImage, entry.slug)
 
   const owner = await db.user.upsert({
     where: { email: entry.email },
@@ -118,12 +397,26 @@ async function seedStore(entry: (typeof stores)[number]) {
       name: entry.name,
       passwordHash,
       isStore: true,
+      ...(image !== undefined ? { image } : {}),
+      ...(phone !== undefined ? { phone, countryCode: "+52" } : {}),
+      ...(city !== undefined ? { city } : {}),
+      ...(state !== undefined ? { state } : {}),
+      ...(country !== undefined ? { country } : {}),
+      ...(locale !== undefined ? { locale } : {}),
+      profileReady: true,
     },
     create: {
       email: entry.email,
       name: entry.name,
       passwordHash,
       isStore: true,
+      ...(image !== undefined ? { image } : {}),
+      ...(phone !== undefined ? { phone, countryCode: "+52" } : {}),
+      ...(city !== undefined ? { city } : {}),
+      ...(state !== undefined ? { state } : {}),
+      ...(country !== undefined ? { country } : {}),
+      ...(locale !== undefined ? { locale } : {}),
+      profileReady: true,
     },
   })
 
@@ -138,6 +431,11 @@ async function seedStore(entry: (typeof stores)[number]) {
       payoutName: entry.payoutName,
       payoutClabe: entry.payoutClabe,
       ownerId: owner.id,
+      ...(phone !== undefined ? { phone, countryCode: "+52" } : {}),
+      ...(city !== undefined ? { city } : {}),
+      ...(state !== undefined ? { state } : {}),
+      ...(country !== undefined ? { country } : {}),
+      ...(locale !== undefined ? { locale } : {}),
     },
     create: {
       slug: entry.slug,
@@ -149,6 +447,11 @@ async function seedStore(entry: (typeof stores)[number]) {
       payoutName: entry.payoutName,
       payoutClabe: entry.payoutClabe,
       ownerId: owner.id,
+      ...(phone !== undefined ? { phone, countryCode: "+52" } : {}),
+      ...(city !== undefined ? { city } : {}),
+      ...(state !== undefined ? { state } : {}),
+      ...(country !== undefined ? { country } : {}),
+      ...(locale !== undefined ? { locale } : {}),
     },
   })
 
