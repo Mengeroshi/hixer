@@ -58,13 +58,19 @@ const keys = [
   "AUTH_SECRET",
   "AUTH_TRUST_HOST",
   "AUTH_URL",
+  "AUTH_GOOGLE_ID",
+  "AUTH_GOOGLE_SECRET",
   "DATABASE_URL",
   "PEY_API_KEY",
   "PEY_BANK_ACCOUNT_ID",
   "UPLOADTHING_TOKEN",
 ]
 
-const optional = new Set(["PEY_BANK_ACCOUNT_ID"])
+const optional = new Set([
+  "PEY_BANK_ACCOUNT_ID",
+  "AUTH_GOOGLE_ID",
+  "AUTH_GOOGLE_SECRET",
+])
 const missing = []
 const synced = []
 
