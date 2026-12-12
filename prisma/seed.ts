@@ -5,6 +5,11 @@ import { hash } from "bcryptjs"
 import { UTApi, UTFile } from "uploadthing/server"
 import { PrismaClient } from "../generated/prisma/index.js"
 import { recipes, shop } from "../src/data/afterglow.ts"
+import {
+  priceDisplayFromVariants,
+  type MixExtra,
+  type MixVariant,
+} from "../src/lib/mix-pricing.ts"
 import { DEFAULT_PAYOUT } from "../src/lib/payout.ts"
 
 const db = new PrismaClient()
@@ -184,6 +189,16 @@ const stores = [
           "Toss in cinnamon sugar and serve hot.",
         ],
         tags: ["Churro", "Clásico", "House"],
+        variants: [
+          { name: "Sencillo", price: "45.00" },
+          { name: "Orden (3)", price: "120.00" },
+          { name: "Media docena", price: "220.00" },
+        ],
+        extras: [
+          { name: "Dip de cajeta", price: "15.00" },
+          { name: "Dip de chocolate", price: "15.00" },
+          { name: "Azúcar extra", price: "0.00" },
+        ],
         available: true,
         house: true,
       },
@@ -203,6 +218,14 @@ const stores = [
           "Pour into a cup and serve with churros.",
         ],
         tags: ["Chocolate", "Drink", "House"],
+        variants: [
+          { name: "Chico", price: "55.00" },
+          { name: "Grande", price: "75.00" },
+        ],
+        extras: [
+          { name: "Extra espeso", price: "10.00" },
+          { name: "Canela extra", price: "0.00" },
+        ],
         available: true,
         house: true,
       },
@@ -222,6 +245,68 @@ const stores = [
           "Dust with sugar and serve.",
         ],
         tags: ["Churro", "Cajeta", "House"],
+        variants: [
+          { name: "Sencillo", price: "65.00" },
+          { name: "Orden (3)", price: "180.00" },
+        ],
+        extras: [
+          { name: "Más cajeta", price: "20.00" },
+          { name: "Nuez picada", price: "15.00" },
+        ],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Churro relleno de chocolate",
+        kind: "Churro",
+        slug: "el-moro-churro-chocolate",
+        price: "$65",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVHcckDajo8pNMQySsK73wGkPZX1O4r6FcHjmU",
+        description:
+          "Hollow churro piped with warm dark chocolate cream.",
+        ingredients: ["Churro dough", "Dark chocolate", "Cream", "Sugar"],
+        preparation: [
+          "Fry the churro hollow.",
+          "Pipe chocolate cream into the center.",
+          "Dust lightly and serve hot.",
+        ],
+        tags: ["Churro", "Chocolate", "House"],
+        variants: [
+          { name: "Sencillo", price: "65.00" },
+          { name: "Orden (3)", price: "180.00" },
+        ],
+        extras: [
+          { name: "Dip de cajeta", price: "15.00" },
+          { name: "Más chocolate", price: "20.00" },
+        ],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Combo churros y chocolate",
+        kind: "Combo",
+        slug: "el-moro-combo-churros-chocolate",
+        price: "$110",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVvNFNcVxhRAXQtbra1qf9Ipc4NUJoOsdlV7m3",
+        description:
+          "Three classic churros with a cup of Spanish chocolate for dipping.",
+        ingredients: ["Churros", "Chocolate español", "Cinnamon sugar"],
+        preparation: [
+          "Fry three classic churros.",
+          "Pour a chico chocolate.",
+          "Serve together for dipping.",
+        ],
+        tags: ["Combo", "Churro", "Chocolate"],
+        variants: [
+          { name: "Chico", price: "110.00" },
+          { name: "Grande", price: "150.00" },
+        ],
+        extras: [
+          { name: "Churro de cajeta extra", price: "65.00" },
+          { name: "Sin azúcar en churros", price: "0.00" },
+        ],
         available: true,
         house: true,
       },
@@ -260,6 +345,16 @@ const stores = [
           "Scoop and serve.",
         ],
         tags: ["Nieve", "Limón", "House"],
+        variants: [
+          { name: "Cono", price: "50.00" },
+          { name: "Vaso chico", price: "55.00" },
+          { name: "Vaso grande", price: "70.00" },
+        ],
+        extras: [
+          { name: "Chamoy", price: "15.00" },
+          { name: "Tajín", price: "10.00" },
+          { name: "Galleta", price: "12.00" },
+        ],
         available: true,
         house: true,
       },
@@ -279,6 +374,15 @@ const stores = [
           "Churn until dense and scoopable.",
         ],
         tags: ["Helado", "Mamey", "House"],
+        variants: [
+          { name: "Cono", price: "60.00" },
+          { name: "Vaso chico", price: "65.00" },
+          { name: "Vaso grande", price: "85.00" },
+        ],
+        extras: [
+          { name: "Nuez", price: "15.00" },
+          { name: "Crema batida", price: "12.00" },
+        ],
         available: true,
         house: true,
       },
@@ -298,6 +402,78 @@ const stores = [
           "Freeze firm and scoop.",
         ],
         tags: ["Helado", "Cajeta", "House"],
+        variants: [
+          { name: "Cono", price: "60.00" },
+          { name: "Vaso chico", price: "65.00" },
+          { name: "Vaso grande", price: "85.00" },
+        ],
+        extras: [
+          { name: "Cajeta extra", price: "18.00" },
+          { name: "Nuez", price: "15.00" },
+        ],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Helado de vainilla",
+        kind: "Ice cream",
+        slug: "roxy-helado-vainilla",
+        price: "$55",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVWtvtX8keso2nwmWvfR5T0QEazN6j7qlUtVL8",
+        description:
+          "Classic vanilla bean ice cream — the Condesa scoop for sundaes and plain cones.",
+        ingredients: ["Milk", "Cream", "Sugar", "Vanilla bean"],
+        preparation: [
+          "Infuse cream with vanilla.",
+          "Cook custard base and chill.",
+          "Churn until smooth.",
+        ],
+        tags: ["Helado", "Vainilla", "House"],
+        variants: [
+          { name: "Cono", price: "55.00" },
+          { name: "Vaso chico", price: "60.00" },
+          { name: "Vaso grande", price: "80.00" },
+        ],
+        extras: [
+          { name: "Salsa de chocolate", price: "15.00" },
+          { name: "Cajeta", price: "18.00" },
+          { name: "Galleta", price: "12.00" },
+        ],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Banana split Roxy",
+        kind: "Sundae",
+        slug: "roxy-banana-split",
+        price: "$120",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkVnkFj1m6VxJQzo7iSrbYTnUBFG2kEZ6RcDpHu",
+        description:
+          "Split banana with three scoops — vainilla, mamey, and cajeta — plus cream and toppings.",
+        ingredients: [
+          "Banana",
+          "Vanilla ice cream",
+          "Mamey ice cream",
+          "Cajeta ice cream",
+          "Cream",
+        ],
+        preparation: [
+          "Halve the banana in a boat.",
+          "Add three scoops.",
+          "Top with cream and sauces.",
+        ],
+        tags: ["Sundae", "Banana", "House"],
+        variants: [
+          { name: "Clásico", price: "120.00" },
+          { name: "Para compartir", price: "190.00" },
+        ],
+        extras: [
+          { name: "Cereza", price: "8.00" },
+          { name: "Nuez extra", price: "15.00" },
+          { name: "Sin crema batida", price: "0.00" },
+        ],
         available: true,
         house: true,
       },
@@ -336,6 +512,15 @@ const stores = [
           "Dust with chile and salt before serving.",
         ],
         tags: ["Paleta", "Mango", "Chile"],
+        variants: [
+          { name: "Natural", price: "35.00" },
+          { name: "Con chile", price: "38.00" },
+          { name: "Cubierta de chocolate", price: "45.00" },
+        ],
+        extras: [
+          { name: "Más chile", price: "5.00" },
+          { name: "Limón extra", price: "0.00" },
+        ],
         available: true,
         house: true,
       },
@@ -355,6 +540,15 @@ const stores = [
           "Churn until soft and icy.",
         ],
         tags: ["Nieve", "Guanábana", "House"],
+        variants: [
+          { name: "Cono", price: "45.00" },
+          { name: "Vaso chico", price: "50.00" },
+          { name: "Vaso grande", price: "65.00" },
+        ],
+        extras: [
+          { name: "Leche condensada", price: "12.00" },
+          { name: "Galleta", price: "10.00" },
+        ],
         available: true,
         house: true,
       },
@@ -374,6 +568,69 @@ const stores = [
           "Serve cold in a cup.",
         ],
         tags: ["Cup", "Strawberry", "Cream"],
+        variants: [
+          { name: "Chico", price: "55.00" },
+          { name: "Grande", price: "75.00" },
+        ],
+        extras: [
+          { name: "Granola", price: "15.00" },
+          { name: "Leche condensada", price: "12.00" },
+          { name: "Sin crema", price: "0.00" },
+        ],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Paleta de coco",
+        kind: "Paleta",
+        slug: "michoacana-paleta-coco",
+        price: "$35",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkV0iyIlfRspuThUS6BW71fctCQkRY04oqmH9z2",
+        description:
+          "Creamy coconut ice pop — shredded coconut in a milk base.",
+        ingredients: ["Coconut milk", "Shredded coconut", "Sugar", "Milk"],
+        preparation: [
+          "Blend coconut milk with sugar.",
+          "Fold in shredded coconut.",
+          "Freeze in molds.",
+        ],
+        tags: ["Paleta", "Coco", "House"],
+        variants: [
+          { name: "Natural", price: "35.00" },
+          { name: "Con chocolate", price: "45.00" },
+        ],
+        extras: [
+          { name: "Coco rallado extra", price: "8.00" },
+          { name: "Chile", price: "5.00" },
+        ],
+        available: true,
+        house: true,
+      },
+      {
+        name: "Esquimal de vainilla",
+        kind: "Paleta",
+        slug: "michoacana-esquimal-vainilla",
+        price: "$40",
+        image:
+          "https://n1p5950t7g.ufs.sh/f/36t4cSJfbUkV3OOGEjfbUkVzFltDWMpJdH8iYZ1IgX5EPw0s",
+        description:
+          "Vanilla ice cream bar dipped in chocolate — the classic esquimal stick.",
+        ingredients: ["Vanilla ice cream", "Chocolate coating", "Stick"],
+        preparation: [
+          "Mold vanilla ice cream on a stick.",
+          "Freeze firm.",
+          "Dip in chocolate and set.",
+        ],
+        tags: ["Esquimal", "Vainilla", "Chocolate"],
+        variants: [
+          { name: "Clásico", price: "40.00" },
+          { name: "Con almendra", price: "48.00" },
+        ],
+        extras: [
+          { name: "Chocolate extra", price: "10.00" },
+          { name: "Sin cobertura", price: "0.00" },
+        ],
         available: true,
         house: true,
       },
@@ -457,11 +714,35 @@ async function seedStore(entry: (typeof stores)[number]) {
 
   for (const [position, recipe] of entry.recipes.entries()) {
     const slug = recipe.slug ?? slugify(recipe.name)
+    const variants =
+      "variants" in recipe && Array.isArray(recipe.variants)
+        ? (recipe.variants.map((variant) => ({
+            name: variant.name,
+            price: variant.price,
+          })) as MixVariant[])
+        : ([] as MixVariant[])
+    const extras =
+      "extras" in recipe && Array.isArray(recipe.extras)
+        ? (recipe.extras.map((extra) => ({
+            name: extra.name,
+            price: extra.price,
+          })) as MixExtra[])
+        : ([] as MixExtra[])
+    const media = recipe.image
+      ? [{ type: "image" as const, url: recipe.image }]
+      : []
+    const price =
+      variants.length > 0
+        ? priceDisplayFromVariants(variants, recipe.price)
+        : recipe.price
     const data = {
       name: recipe.name,
       kind: recipe.kind,
-      price: recipe.price,
+      price,
       image: recipe.image,
+      media,
+      variants,
+      extras,
       description: recipe.description ?? "",
       ingredients: recipe.ingredients ?? [],
       preparation: recipe.preparation ?? [],
