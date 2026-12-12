@@ -592,4 +592,43 @@ export const mixRouter = createTRPCRouter({
 
       return present(row, null, existing._count.likes)
     }),
+
+  delete: protectedProcedure
+    .input(z.object({ slug: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const existing = await ctx.db.mix.findUnique({
+        where: { slug: input.slug },
+        select: {
+          id: true,
+          authorId: true,
+          store: { select: { ownerId: true } },
+        },
+      })
+      if (!existing) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Mix not found",
+        })
+      }
+
+      const isAuthor = existing.authorId === ctx.session.user.id
+      const isStoreOwner = existing.store.ownerId === ctx.session.user.id
+      if (!isAuthor && !isStoreOwner) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "No se pudo eliminar el mix.",
+        })
+      }
+
+      try {
+        await ctx.db.mix.delete({ where: { slug: input.slug } })
+      } catch {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "No se pudo eliminar el mix.",
+        })
+      }
+
+      return { ok: true as const }
+    }),
 })
