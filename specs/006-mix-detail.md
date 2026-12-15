@@ -89,6 +89,7 @@ The mix page stays public. `mix.like` and checkout stay `protectedProcedure`. Ed
 - [x] With variants or extras, the CTA opens the sheet; confirm adds the charged sum; the scroll body shows read-only lists, not pickers.
 - [x] Sold out does not add to the cart.
 - [x] Like still toggles for a signed-in person and shows `likeCount`.
+- [x] Ordinary mix reel stills show the photo with no grayscale/sepia filter or tint overlays.
 
 ## 🧭 Decisions
 
@@ -114,3 +115,4 @@ None.
 - Exclusivo badge copy is "hixy exclusive" with `.mix-holo-badge` sparkle glow.
 - Removed the + FAB; Share and Edit moved onto the reel.
 - Back no longer hard-links to `/profile`.
+- Ordinary reel stills use plain `object-cover` only (no grayscale/sepia/saturate/contrast, no multiply/soft-light overlays).
