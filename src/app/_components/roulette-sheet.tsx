@@ -13,7 +13,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "~/components/ui/sheet"
-import { clearStoreCart, formatMoney } from "~/lib/cart"
+import { formatMoney } from "~/lib/cart"
 import { api } from "~/trpc/react"
 
 const Wheel = dynamic(
@@ -180,24 +180,33 @@ export function RouletteSheet({
     },
   })
 
+  const paidNavRef = useRef(false)
   const status = api.checkout.getRouletteStatus.useQuery(
     { orderId: orderId! },
     {
-      enabled: Boolean(orderId) && phase === "waiting",
-      refetchInterval: phase === "waiting" ? 2_000 : false,
+      enabled: Boolean(orderId) && phase === "waiting" && !paidNavRef.current,
+      refetchInterval:
+        phase === "waiting" && !paidNavRef.current ? 2_000 : false,
     },
   )
 
   useEffect(() => {
-    if (!status.data || phase !== "waiting") return
-    setSecondsLeft(status.data.secondsLeft)
+    if (!status.data || phase !== "waiting" || paidNavRef.current) return
+    // Paid → ticket page. Do not clear the cart here: the split page redirects
+    // to /cart when items are empty and its orderId is still null (roulette
+    // keeps its own id). operation-success clears the cart once PAID loads.
     if (status.data.status === "PAID" && orderId) {
-      clearStoreCart(storeSlug)
+      paidNavRef.current = true
+      const id = orderId
+      router.replace(`/operation-success/${id}`)
       onOpenChange(false)
-      router.push(`/operation-success/${orderId}`)
       return
     }
-    if (status.data.status === "ERROR" || status.data.secondsLeft === 0) {
+    setSecondsLeft(status.data.secondsLeft)
+    if (
+      status.data.status === "ERROR" ||
+      (status.data.status === "PENDING" && status.data.secondsLeft === 0)
+    ) {
       setErrorMessage(
         status.data.status === "ERROR"
           ? (status.data.message ?? "Este número no está en Banxico.")
@@ -205,21 +214,26 @@ export function RouletteSheet({
       )
       setPhase("failed")
     }
-  }, [status.data, phase, router, storeSlug, onOpenChange, orderId])
+  }, [status.data, phase, router, onOpenChange, orderId])
 
   useEffect(() => {
     if (!open) {
-      setPhase("idle")
-      setOrderId(null)
-      setWinnerKey(null)
-      setWinnerLabel(null)
-      setErrorMessage(null)
-      setSecondsLeft(60)
-      setMustSpin(false)
-      setPrizeNumber(0)
-      prizeRef.current = 0
-      spinOrderIdRef.current = null
+      // Keep paidNavRef so a close-from-PAID does not re-arm waiting polls.
+      if (!paidNavRef.current) {
+        setPhase("idle")
+        setOrderId(null)
+        setWinnerKey(null)
+        setWinnerLabel(null)
+        setErrorMessage(null)
+        setSecondsLeft(60)
+        setMustSpin(false)
+        setPrizeNumber(0)
+        prizeRef.current = 0
+        spinOrderIdRef.current = null
+      }
+      return
     }
+    paidNavRef.current = false
   }, [open])
 
   function spin(existingOrderId: string | null) {

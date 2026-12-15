@@ -133,10 +133,12 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
 
   useEffect(() => {
     if (!hydrated) return
-    if (items.length === 0 && !orderId) {
+    // Roulette success navigates to operation-success; do not bounce to /cart
+    // while that sheet is open (roulette orderId lives inside the sheet).
+    if (items.length === 0 && !orderId && !rouletteOpen) {
       router.replace("/cart")
     }
-  }, [hydrated, items.length, orderId, router])
+  }, [hydrated, items.length, orderId, rouletteOpen, router])
 
   const subtotal = items.reduce(
     (total, item) => total + parsePrice(item.price) * item.quantity,
