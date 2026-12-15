@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 
 import { isStartPhone } from "~/lib/phone";
+import { foldSearchText } from "~/lib/search-fold";
 import { assertPhoneAvailable } from "~/server/account-phone";
 import {
   createTRPCRouter,
@@ -32,6 +33,14 @@ function mexicoToday() {
     timeZone: "America/Mexico_City",
   }).format(new Date());
 }
+
+const searchPersonSelect = {
+  id: true,
+  username: true,
+  phone: true,
+  name: true,
+  image: true,
+} as const;
 
 export const userRouter = createTRPCRouter({
   me: protectedProcedure.query(async ({ ctx }) => {
@@ -100,6 +109,34 @@ export const userRouter = createTRPCRouter({
       };
     }),
 
+  /** Compact people list for instant client-side `@` filtering on split. */
+  searchIndex: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db.user.findMany({
+      where: {
+        NOT: { id: ctx.session.user.id },
+        username: { not: null },
+      },
+      take: 400,
+      orderBy: { username: "asc" },
+      select: {
+        ...searchPersonSelect,
+        store: { select: { handle: true, name: true } },
+      },
+    });
+
+    return rows
+      .filter((row) => Boolean(row.username))
+      .map((row) => ({
+        id: row.id,
+        username: row.username,
+        phone: row.phone,
+        name: row.name,
+        image: row.image,
+        handle: row.store?.handle?.replace(/^@/, "") ?? null,
+        storeName: row.store?.name ?? null,
+      }));
+  }),
+
   search: protectedProcedure
     .input(
       z.object({
@@ -114,26 +151,55 @@ export const userRouter = createTRPCRouter({
       }
 
       if (input.mode === "username") {
-        const username = query.replace(/^@/, "").toLowerCase();
-        if (!username) {
+        const term = query.replace(/^@/, "").trim().toLowerCase();
+        if (!term) {
           return [];
         }
-        // Usernames are stored lowercase; skip insensitive so the unique index can be used.
-        return ctx.db.user.findMany({
-          where: {
-            username: { startsWith: username },
-            NOT: { id: ctx.session.user.id },
-          },
-          take: 8,
-          select: {
-            id: true,
-            username: true,
-            phone: true,
-            name: true,
-            image: true,
-          },
-          orderBy: { username: "asc" },
-        });
+        // Fallback server search (phone mode is primary; `@` uses searchIndex).
+        const folded = foldSearchText(term);
+        const handleAt = `@${folded}`;
+
+        return ctx.db.$queryRaw<
+          Array<{
+            id: string
+            username: string | null
+            phone: string | null
+            name: string | null
+            image: string | null
+          }>
+        >`
+          SELECT u.id, u.username, u.phone, u.name, u.image
+          FROM "User" u
+          LEFT JOIN "Store" s ON s."ownerId" = u.id
+          WHERE u.id <> ${ctx.session.user.id}
+            AND u.username IS NOT NULL
+            AND u.username <> ''
+            AND (
+              u.username LIKE ${`${folded}%`}
+              OR u.username LIKE ${`%${folded}%`}
+              OR strpos(
+                translate(
+                  lower(coalesce(u.name, '')),
+                  'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ',
+                  'aaaaaeeeeiiiiooooouuuuncaaaaaeeeeiiiiooooouuuunc'
+                ),
+                ${folded}
+              ) > 0
+              OR lower(replace(coalesce(s.handle, ''), '@', '')) LIKE ${`%${folded}%`}
+              OR lower(coalesce(s.handle, '')) = ${folded}
+              OR lower(coalesce(s.handle, '')) = ${handleAt}
+              OR lower(coalesce(s.name, '')) LIKE ${`%${folded}%`}
+            )
+          ORDER BY
+            CASE
+              WHEN u.username = ${folded} THEN 0
+              WHEN u.username LIKE ${`${folded}%`} THEN 1
+              WHEN u.username LIKE ${`%${folded}%`} THEN 2
+              ELSE 3
+            END,
+            u.username ASC
+          LIMIT 8
+        `;
       }
 
       const phone = query.replace(/\D/g, "").slice(0, 10);
@@ -146,13 +212,7 @@ export const userRouter = createTRPCRouter({
           NOT: { id: ctx.session.user.id },
         },
         take: 8,
-        select: {
-          id: true,
-          username: true,
-          phone: true,
-          name: true,
-          image: true,
-        },
+        select: searchPersonSelect,
         orderBy: { phone: "asc" },
       });
     }),

@@ -105,7 +105,10 @@ export const searchRouter = createTRPCRouter({
           where: {
             isStore: false,
             profileReady: true,
-            username: { startsWith: prefix },
+            OR: [
+              { username: { contains: prefix } },
+              { name: { contains: prefix, mode: "insensitive" } },
+            ],
             ...(sessionUserId ? { NOT: { id: sessionUserId } } : {}),
           },
           orderBy: { username: "asc" },

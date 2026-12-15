@@ -49,7 +49,7 @@ Add router `search` in `src/server/api/routers/search.ts`, register in `src/serv
 
 Stores: newest `createdAt` that have a non-empty `handle`. Explorers: `isStore: false`, `profileReady: true`, non-null `username`, newest first. Omit the signed-in user from `users` when a session exists.
 
-`search.accounts` — `publicProcedure`. Input `{ "query": "ada" }`. Trim, strip a leading `@`, require at least 1 character after that or return `{ "stores": [], "users": [] }`. Debounce ~200ms on the client. Prefix match (case-insensitive for store `handle` / `name`; username stays lowercase `startsWith` like `user.search`). Take 8 stores and 8 explorers. Same row shape as suggest. Store accounts (`User.isStore`) appear only under `stores`, never duplicated under `users`.
+`search.accounts` — `publicProcedure`. Input `{ "query": "ada" }`. Trim, strip a leading `@`, require at least 1 character after that or return `{ "stores": [], "users": [] }`. Debounce ~200ms on the client. Stores: prefix on `handle` / case-insensitive prefix on `name`. Explorers: lowercase `contains` on `username` or case-insensitive `contains` on `name`. Take 8 stores and 8 explorers. Same row shape as suggest. Store accounts (`User.isStore`) appear only under `stores`, never duplicated under `users`.
 
 `user.byUsername` — `publicProcedure`. Input `{ "username": "ada" }`. Normalize lowercase. Returns null when missing or `isStore` (store faces live on `/stores/[slug]`):
 
@@ -122,3 +122,4 @@ None.
 
 - Client debounce ~80ms; keep previous `accounts` results while the next query loads.
 - Store handle match prefers `@` + lowercase prefix (index-friendly); name stays insensitive prefix.
+- Explorer match uses `contains` on username or case-insensitive `contains` on name.

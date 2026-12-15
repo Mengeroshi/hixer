@@ -61,7 +61,9 @@ No new Prisma model. `peyTransactionId` on the Order is the initiator’s push i
 
 ## 🔌 API
 
-`user.search` — `protectedProcedure`. Input `{ mode: "username" | "phone", query: string }`. Debounced from the client (~300ms). Returns up to 8 `{ id, username, phone, name, image }` matches. Username mode: prefix on `User.username`. Phone mode: prefix on `User.phone`. Empty query returns `[]`.
+`user.searchIndex` — `protectedProcedure`. Prefetched on the split page. Up to 400 people with a `username`, each `{ id, username, phone, name, image, handle, storeName }`. The `@` combobox filters this list on the client (accent-folded username / name / store handle / store name) so suggestions update without a per-keystroke round trip.
+
+`user.search` — `protectedProcedure`. Input `{ mode: "username" | "phone", query: string }`. Tel mode (debounce ~60ms) prefixes `User.phone`. Username mode remains as a server fallback; the split UI uses `searchIndex` instead. Empty query returns `[]`.
 
 `checkout.createSplit` — `protectedProcedure`.
 
@@ -92,7 +94,7 @@ On Proceder al Pago (`proceed-to-pay-sheet.tsx`), add "Dividir la cuenta" next t
 
 Title "Dividir la cuenta". Subtitle "Selecciona con quién dividir la cuenta (mín. 2, máx. 4 personas)".
 
-Add-person rows (max 4). Each open row: input + Toggle Group `Tel` | `@` | (first row only) `Yo`. Tel/@ use the same pressed/unpressed shadow settle as the start locale toggle (`surface-5` idle, `surface-2` pressed). Combobox-style suggestions with `ProfileAvatar` while typing (debounce). One selection per row. Username mode is valid only when a suggestion is chosen. Phone mode may keep a 10-digit number with no user. `Yo` fills the session user and locks that row. After a valid pick (user, 10-digit phone, or Yo), the row collapses to a compact chip like Yo: `ProfileAvatar` (photo or Blobatar) + label + optional phone + remove. Person rows and share cards cycle `surface-1`…`surface-5`. After a valid row, show control to add the next person until 4.
+Add-person rows (max 4). Each open row: input + Toggle Group `Tel` | `@` | (first row only) `Yo`. Tel/@ use the same pressed/unpressed shadow settle as the start locale toggle (`surface-5` idle, `surface-2` pressed). Combobox-style suggestions with `ProfileAvatar` while typing (debounce). One selection per row. Username mode is valid only when a suggestion is chosen. Phone mode may keep a 10-digit number with no user. `Yo` fills the session user and locks that row. After a valid pick (user, 10-digit phone, or Yo), the row collapses to a compact chip like Yo: `ProfileAvatar` (photo or Blobatar) + label + optional phone + ×. × always clears that chip (back to Tel/@ search); when more than one row exists it also removes the row. Person rows and share cards cycle `surface-1`…`surface-5`. After a valid row, show control to add the next person until 4.
 
 From 2 valid people, show "Proceder al pago". "La Ruleta" is omitted. The floating cart bar sits at `bottom-24` on `/split/*` so it does not cover that CTA (same clearance idea as mix detail).
 
@@ -111,7 +113,8 @@ Empty: one blank row. Error: sentence under the row or share. Success: payment p
 - `src/app/split/[slug]/page.tsx` — server page
 - `src/app/_components/split-bill-page.tsx` — form, polling, retry UI
 - `src/app/_components/proceed-to-pay-sheet.tsx` — Dividir la cuenta entry
-- `src/server/api/routers/user.ts` — `user.search`; `user.me` also returns `image` for Yo’s `ProfileAvatar`
+- `src/server/api/routers/user.ts` — `user.searchIndex`, `user.search`; `user.me` also returns `image` for Yo’s `ProfileAvatar`
+- `src/lib/search-fold.ts` — shared accent fold for client `@` filter and server fallback
 - `src/server/api/routers/checkout.ts` — `createSplit`, `getSplitStatus`, `retrySplitShare`
 - `src/app/_components/view-cart-bar.tsx` — raise bar on `/split/*`
 
@@ -119,6 +122,8 @@ Empty: one blank row. Error: sentence under the row or share. Success: payment p
 
 - [ ] Dividir la cuenta from Proceder al Pago opens `/split/[slug]`.
 - [ ] Shopper adds 2–4 people with Tel / @ / Yo, debounced search + avatar, one pick per row.
+- [ ] `@` finds people by username, accent-folded name, or store handle/name; only rows with a username; client filters `user.searchIndex`.
+- [ ] × on a selected chip always clears that person (and removes the row when more than one exists).
 - [ ] Username without a DB hit is invalid; unknown 10-digit phone is allowed.
 - [ ] Proceder al pago creates one Order and equal-share pushes; initiator absorbs the cent difference.
 - [ ] Status animates and polls every 5s; check appears when a share is `PAID`.
@@ -142,3 +147,6 @@ None.
 - Selected people (user / 10-digit phone / Yo) collapse to the same compact chip; Yo uses `ProfileAvatar` from `user.me` image + username.
 - Tel/@ toggles get pressed/unpressed palette treatment; person and share rows cycle the five surfaces.
 - Cart bar clears the pinned Proceder al pago CTA on `/split/*` via `bottom-24` and extra scroll padding.
+- `@` search matches people with a username (username, accent-folded name) and store handle/name that resolve to such a person (e.g. `@angel.peralta.may`); placeholder "@user, nombre o tienda"; suggestions show `@username` + name · phone.
+- Split page prefetches `user.searchIndex` and filters it on the client so `@` suggestions stay snappy; Tel still hits `user.search`.
+- `/search` explorers use `contains` on username or case-insensitive name (`specs/017-search.md`).

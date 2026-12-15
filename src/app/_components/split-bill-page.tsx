@@ -26,6 +26,7 @@ import {
   subscribeCarts,
   type CartItem,
 } from "~/lib/cart"
+import { foldSearchText } from "~/lib/search-fold"
 import { api } from "~/trpc/react"
 
 const personToggleClass =
@@ -116,6 +117,10 @@ export function SplitBillPage({ storeSlug }: { storeSlug: string }) {
   } | null>(null)
 
   const me = api.user.me.useQuery()
+  // Warm the `@` people index so suggestions filter locally (no per-keystroke RTT).
+  api.user.searchIndex.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+  })
 
   useEffect(() => {
     const sync = () => {
@@ -601,28 +606,66 @@ function PersonRowEditor({
   onPickSelf: () => void
 }) {
   const searchMode = row.mode === "username" ? "username" : "phone"
-  const debouncedQuery = useDebouncedValue(row.query, 120)
-  const search = api.user.search.useQuery(
+  const peopleIndex = api.user.searchIndex.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+    enabled: searchMode === "username" && !row.locked,
+  })
+  const debouncedPhone = useDebouncedValue(row.query, 60)
+  const phoneSearch = api.user.search.useQuery(
     {
-      mode: searchMode,
-      query:
-        searchMode === "username"
-          ? debouncedQuery.replace(/^@/, "").toLowerCase()
-          : debouncedQuery.replace(/\D/g, ""),
+      mode: "phone",
+      query: debouncedPhone.replace(/\D/g, ""),
     },
     {
       enabled:
+        searchMode === "phone" &&
         !row.locked &&
-        debouncedQuery.trim().length >= (searchMode === "username" ? 1 : 3),
-      staleTime: 30_000,
-      placeholderData: (previous) => previous,
+        debouncedPhone.replace(/\D/g, "").length >= 3,
+      staleTime: 60_000,
     },
   )
 
-  const suggestions = useMemo(
-    () => search.data ?? [],
-    [search.data],
-  )
+  const suggestions = useMemo(() => {
+    if (searchMode === "phone") {
+      return phoneSearch.data ?? []
+    }
+
+    const raw = row.query.replace(/^@/, "").trim()
+    if (!raw) return []
+    const folded = foldSearchText(raw)
+    const people = peopleIndex.data ?? []
+
+    return people
+      .map((person) => {
+        const username = person.username ?? ""
+        const nameFolded = foldSearchText(person.name ?? "")
+        const handleFolded = foldSearchText(person.handle ?? "")
+        const storeFolded = foldSearchText(person.storeName ?? "")
+        let rank = 99
+        if (username === folded) rank = 0
+        else if (username.startsWith(folded)) rank = 1
+        else if (username.includes(folded)) rank = 2
+        else if (nameFolded.includes(folded)) rank = 3
+        else if (handleFolded.includes(folded) || storeFolded.includes(folded))
+          rank = 4
+        else return null
+        return { person, rank }
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+      .sort(
+        (a, b) =>
+          a.rank - b.rank ||
+          (a.person.username ?? "").localeCompare(b.person.username ?? ""),
+      )
+      .slice(0, 8)
+      .map(({ person }) => ({
+        id: person.id,
+        username: person.username,
+        phone: person.phone,
+        name: person.name,
+        image: person.image,
+      }))
+  }, [searchMode, row.query, peopleIndex.data, phoneSearch.data])
 
   const phoneOnly =
     row.mode === "phone" &&
@@ -676,17 +719,27 @@ function PersonRowEditor({
               <p className="truncate text-xs text-foreground/70">{subtitle}</p>
             ) : null}
           </div>
-          {onRemove ? (
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="neutral"
-              className="bg-surface-4!"
-              onClick={onRemove}
-            >
-              ×
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="neutral"
+            className="bg-surface-4!"
+            aria-label="Quitar persona"
+            onClick={() => {
+              if (onRemove) {
+                onRemove()
+                return
+              }
+              onChange({
+                query: "",
+                selectedUser: null,
+                locked: false,
+                mode: row.mode === "username" ? "username" : "phone",
+              })
+            }}
+          >
+            ×
+          </Button>
         </div>
       </li>
     )
@@ -761,11 +814,13 @@ function PersonRowEditor({
               query:
                 row.mode === "phone"
                   ? raw.replace(/\D/g, "").slice(0, 10)
-                  : raw.replace(/^@/, "").slice(0, 20),
+                  : raw.replace(/^@/, "").slice(0, 40),
               selectedUser: null,
             })
           }}
-          placeholder={row.mode === "username" ? "@username" : "5512345678"}
+          placeholder={
+            row.mode === "username" ? "@user, nombre o tienda" : "5512345678"
+          }
           inputMode={row.mode === "phone" ? "numeric" : "text"}
           className="bg-surface-5! h-11 font-heading"
         />
@@ -801,9 +856,9 @@ function PersonRowEditor({
                         ? `@${user.username}`
                         : (user.name ?? user.phone)}
                     </span>
-                    {user.phone ? (
-                      <span className="block text-xs text-foreground/70">
-                        {user.phone}
+                    {user.name || user.phone ? (
+                      <span className="block truncate text-xs text-foreground/70">
+                        {[user.name, user.phone].filter(Boolean).join(" · ")}
                       </span>
                     ) : null}
                   </span>
