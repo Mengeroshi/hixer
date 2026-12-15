@@ -79,15 +79,7 @@ function MixStill({
         alt={alt}
         fill
         sizes="(max-width: 768px) 100vw, 360px"
-        className="object-cover grayscale-[0.4] sepia-[0.35] saturate-50 contrast-95"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[#f0e2d3]/55 mix-blend-multiply"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[#ecd3f5]/25 mix-blend-soft-light"
+        className="object-cover"
       />
     </figure>
   )
