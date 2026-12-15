@@ -1790,6 +1790,16 @@ export const checkoutRouter = createTRPCRouter({
         })
       }
 
+      if (order.status === "PAID" || roulette.status === "PAID") {
+        return {
+          status: "PAID" as const,
+          peyTransactionId:
+            roulette.peyTransactionId ?? order.peyTransactionId,
+          winnerKey: roulette.winnerKey,
+          secondsLeft: 0,
+        }
+      }
+
       if (roulette.status === "ERROR") {
         const started = Date.parse(roulette.spinStartedAt)
         const elapsed = Number.isFinite(started)

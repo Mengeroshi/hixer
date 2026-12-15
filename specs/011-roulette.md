@@ -2,7 +2,7 @@
 
 ## 🎯 Outcome
 
-On `/split/[slug]`, after 2 to 4 people are set, the shopper opens La Ruleta. Everyone is on the wheel; one spin picks who pays. The shopper confirms with "Enviar notificación push", which sends a CoDi push for cart total ÷ 1000. If they pay within 60 seconds, the app opens `/payment/{transactionId}`. If the minute runs out or Banxico rejects the number, they can close the sheet or spin again on the same Order.
+On `/split/[slug]`, after 2 to 4 people are set, the shopper opens La Ruleta. Everyone is on the wheel; one spin picks who pays. The shopper confirms with "Enviar notificación push", which sends a CoDi push for cart total ÷ 1000. If they pay within 60 seconds, the app opens `/operation-success/{orderId}` (ticket). If the minute runs out or Banxico rejects the number, they can close the sheet or spin again on the same Order.
 
 ## 🚶 Flow
 
@@ -14,7 +14,7 @@ flowchart TD
   D --> E["Enviar notificación push"]
   E --> F[Push amount = cart/1000]
   F --> G{PAID in 60s?}
-  G -->|yes| H["/payment/txId"]
+  G -->|yes| H["/operation-success/orderId"]
   G -->|timeout or Banxico| I[Regresar / Volver a girar / Enviar de nuevo]
   I -->|girar| C
   I -->|regresar| J[Close sheet]
@@ -89,7 +89,7 @@ From 2 valid people, show "La Ruleta" beside "Proceder al pago". Opening the She
 
 "Gira" spins locally and picks `winnerKey`. When the wheel stops, show the winner and "Enviar notificación push" (and "Volver a girar"). That button calls `createRouletteSpin` with `winnerKey`. Push is not sent during the spin.
 
-While waiting: 60-second timer, Pendiente badge, poll `getRouletteStatus` about every 2 seconds. On `PAID`, close and go to `/payment/{peyTransactionId}`; clear that store cart.
+While waiting: 60-second timer, Pendiente badge, poll `getRouletteStatus` about every 2 seconds. On `PAID`, go to `/operation-success/{orderId}` then close the sheet. Cart clear happens on the success page (do not clear on the split page first — empty cart would bounce to `/cart` while roulette still owns the order id).
 
 On timeout or Banxico `ERROR`: "Enviar notificación push", "Volver a girar", and "Regresar".
 
@@ -113,7 +113,7 @@ Sheet only for a signed-in initiator on `/split/[slug]`. Procedures are `protect
 
 - [ ] With 2–4 people on the split page, "La Ruleta" opens a Sheet titled "La Ruleta" with that subtitle and every person on the wheel.
 - [ ] "Gira" picks one person on the wheel; "Enviar notificación push" sends CoDi for cart total ÷ 1000.
-- [ ] Payment within 60s opens `/payment/{id}` and clears the store cart.
+- [ ] Payment within 60s opens `/operation-success/{orderId}`; the ticket page clears the store cart.
 - [ ] Timeout or Banxico error shows Regresar, Volver a girar, and Enviar notificación push.
 - [ ] Volver a girar can pick the same person again and reuses the same PENDING Order with a new push.
 - [ ] Equal split Proceder al pago is unchanged.
@@ -137,3 +137,4 @@ None.
 - Confirm step "Enviar notificación push" before Pey.
 - Palette pointer (`surface-2`), small hub, Helvetica labels, `spinDuration` 0.18.
 - Cart bar hidden on split; `@` search via prefetched `user.searchIndex` (client filter).
+- On roulette `PAID`, navigate to `/operation-success/{orderId}` before closing; do not clear the cart on the split page (avoids empty-cart → `/cart` race). `getRouletteStatus` short-circuits when the Order is already `PAID`.
