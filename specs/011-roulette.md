@@ -93,7 +93,7 @@ While waiting: 60-second timer, Pendiente badge, poll `getRouletteStatus` about 
 
 On timeout or Banxico `ERROR`: "Enviar notificación push", "Volver a girar", and "Regresar".
 
-Hide the floating cart bar on `/split/*`. Person search debounce ~120ms; username prefix uses the stored lowercase index.
+Hide the floating cart bar on `/split/*`. Person `@` search uses a prefetched `user.searchIndex` filtered on the client; Tel debounce ~60ms.
 
 ## 🔐 Access
 
@@ -136,4 +136,4 @@ None.
 - Client picks `winnerKey` during Gira; `createRouletteSpin` accepts optional `winnerKey`.
 - Confirm step "Enviar notificación push" before Pey.
 - Palette pointer (`surface-2`), small hub, Helvetica labels, `spinDuration` 0.18.
-- Cart bar hidden on split; username search debounce 120ms + index-friendly prefix.
+- Cart bar hidden on split; `@` search via prefetched `user.searchIndex` (client filter).
