@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 function isPublicPath(pathname: string) {
   if (
     pathname === "/" ||
+    pathname === "/home" ||
     pathname === "/login" ||
     pathname === "/sign-up" ||
     pathname === "/cart" ||

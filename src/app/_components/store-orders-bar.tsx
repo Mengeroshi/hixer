@@ -34,6 +34,7 @@ function barBottomClass(pathname: string) {
 function shouldHideBar(pathname: string) {
   return (
     pathname === "/orders" ||
+    pathname === "/home" ||
     pathname === "/login" ||
     pathname === "/start" ||
     pathname === "/edit-profile" ||

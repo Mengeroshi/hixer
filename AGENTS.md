@@ -47,6 +47,7 @@ Next.js 15 App Router, React 19, tRPC 11, Auth.js 5 beta (JWT credentials), Pris
 | Path                               | Who         | What                                                                                                                                       |
 | ---------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/`                                | public      | Shopper feed (`mix.feed`). Store sessions redirect to `/profile`.                                                                          |
+| `/home`                            | public      | Landing. `?para=negocios` or `?para=clientes` picks the side.                                                                              |
 | `/stores/[slug]`                   | public      | Store profile and its mixes.                                                                                                               |
 | `/stores/[slug]/cart`              | public page | That store's cart. Checkout calls require a session.                                                                                       |
 | `/mixes/[slug]`                    | public      | Mix detail.                                                                                                                                |
@@ -58,7 +59,7 @@ Next.js 15 App Router, React 19, tRPC 11, Auth.js 5 beta (JWT credentials), Pris
 | `/sign-up/continue`                | signed in   | New accounts go to `/start`. Existing accounts go to `/` or `/profile`.                                                                    |
 | `/start`                           | signed in   | Finish the account. Explorers save and go to `/`. Stores save and go to `/profile`. Signed-out requests go to `/login?callbackUrl=/start`. |
 
-`src/middleware.ts` runs on the Node.js runtime. Public paths are `/`, `/login`, `/sign-up`, `/stores/*`, `/payment/*`, `/api/*`, and mix pages except create and edit. `/sign-up/continue` and `/start` need a JWT. On HTTPS, `getToken` must set `secureCookie: true` so it reads `__Secure-authjs.session-token`. `callbackUrl` must never be `/login` or `/api/auth`.
+`src/middleware.ts` runs on the Node.js runtime. Public paths are `/`, `/home`, `/login`, `/sign-up`, `/stores/*`, `/payment/*`, `/api/*`, and mix pages except create and edit. `/sign-up/continue` and `/start` need a JWT. On HTTPS, `getToken` must set `secureCookie: true` so it reads `__Secure-authjs.session-token`. `callbackUrl` must never be `/login` or `/api/auth`.
 
 Auth is email and password, and Google when `AUTH_GOOGLE_ID` is set. Missing provider keys must not stop `pnpm dev`. The JWT stores `sub` (user id) and `isStore`. The `jwt` callback must return the token. Returning `null` makes middleware bounce `/login` and `/profile`. After a database reset, `ensureOwnedStore` signs out a session whose user id is gone instead of inserting a store.
 

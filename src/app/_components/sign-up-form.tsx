@@ -18,8 +18,12 @@ import {
 
 const initialState: AuthActionState = {};
 
-export function SignUpForm() {
-  const [role, setRole] = useState<"explore" | "store">("explore");
+export function SignUpForm({
+  initialRole = "explore",
+}: {
+  initialRole?: "explore" | "store";
+}) {
+  const [role, setRole] = useState<"explore" | "store">(initialRole);
   const [showEmail, setShowEmail] = useState(false);
   const [emailState, emailAction, emailPending] = useActionState(
     authenticateWithEmail,

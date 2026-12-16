@@ -65,6 +65,7 @@ function shouldHideBar(pathname: string) {
     /^\/mixes\/[^/]+\/edit$/.test(pathname)
   return (
     pathname === "/cart" ||
+    pathname === "/home" ||
     pathname === "/login" ||
     pathname.startsWith("/payment/") ||
     pathname.startsWith("/operation-success/") ||
