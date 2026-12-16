@@ -5,7 +5,12 @@ import { SignUpForm } from "~/app/_components/sign-up-form";
 import { auth } from "~/server/auth";
 import { db } from "~/server/db";
 
-export default async function SignUpPage() {
+export default async function SignUpPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ role?: string | string[] }>;
+}) {
+  const { role } = await searchParams;
   const session = await auth();
   if (session?.user) {
     const user = await db.user.findUnique({
@@ -25,7 +30,7 @@ export default async function SignUpPage() {
           <h1 className="font-heading mt-3 text-3xl">Registrate.</h1>
         </header>
 
-        <SignUpForm />
+        <SignUpForm initialRole={role === "store" ? "store" : "explore"} />
       </div>
     </div>
   );

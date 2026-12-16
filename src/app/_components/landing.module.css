@@ -1,0 +1,428 @@
+/* Motion for /home. Every rule ends in the resting state, so the page reads
+   the same without it. */
+
+.stage {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Hero, negocios: the QR menu steps aside and the search takes its place. */
+.paper {
+  transform: rotate(-9deg);
+}
+
+.search {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .paper {
+    animation: paper-aside 700ms var(--ease-in-out) 250ms both;
+  }
+
+  .search {
+    animation: search-in 600ms var(--ease-out) 600ms both;
+  }
+
+  .typed {
+    animation: typed 520ms steps(9, end) 1050ms both;
+  }
+
+  .result {
+    animation: result-in 360ms var(--ease-out) 1560ms both;
+  }
+
+  .hopX {
+    animation: hop-x 900ms var(--ease-in-out) 500ms both;
+  }
+
+  .hopY {
+    animation: hop-y 900ms 500ms both;
+  }
+}
+
+@keyframes paper-aside {
+  from {
+    transform: translate(22%, 4%) rotate(0deg);
+  }
+}
+
+@keyframes search-in {
+  from {
+    opacity: 0;
+    transform: translateY(56px);
+  }
+}
+
+@keyframes typed {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes result-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Hero, clientes: one person leaves the line and lands at their table.
+   --hop-x and --hop-y are the distance back to the empty spot in the line.
+   Side by side, that distance grows with the width of the scene (cqw). */
+.queueScene {
+  container-type: inline-size;
+  --hop-x: 142px;
+  --hop-y: -116px;
+  --hop-scale: 0.57;
+  --hop-rise: -70px;
+}
+
+@media (min-width: 48rem) {
+  .queueScene {
+    --hop-y: -136px;
+    --hop-scale: 1;
+  }
+}
+
+@media (min-width: 64rem) {
+  .queueScene {
+    --hop-x: calc(684px - 100cqw);
+    --hop-y: 190px;
+    --hop-rise: -150px;
+  }
+}
+
+@keyframes hop-x {
+  from {
+    transform: translate(var(--hop-x), var(--hop-y)) scale(var(--hop-scale));
+  }
+}
+
+/* Rises slowing down and falls speeding up, like a jump. */
+@keyframes hop-y {
+  0% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.2, 0.55, 0.45, 1);
+  }
+  50% {
+    transform: translateY(var(--hop-rise));
+    animation-timing-function: cubic-bezier(0.55, 0, 0.8, 0.45);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* The switch: one lime pill that slides. Once it is measured it replaces the
+   background the active tab paints for itself. */
+.thumb {
+  width: var(--active-tab-width);
+  transform: translateX(var(--active-tab-left));
+}
+
+.switch:has(.thumb:not([hidden])) [data-active] {
+  background: transparent;
+  border-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .thumb {
+    transition:
+      transform 260ms cubic-bezier(0.77, 0, 0.175, 1),
+      width 260ms cubic-bezier(0.77, 0, 0.175, 1);
+  }
+}
+
+/* The hand that taps through the menu. */
+.hand {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hand {
+    transition:
+      transform 500ms cubic-bezier(0.77, 0, 0.175, 1),
+      opacity 200ms ease;
+  }
+
+  .hand[data-on="true"] {
+    opacity: 1;
+  }
+
+  .tap {
+    transform-origin: 40% 0;
+    animation: tap 420ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .tap::before {
+    content: "";
+    position: absolute;
+    top: -0.75rem;
+    left: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid #000;
+    border-radius: 50%;
+    opacity: 0;
+    animation: tap-ring 520ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+
+@keyframes tap {
+  0% {
+    transform: scale(0.78);
+  }
+}
+
+@keyframes tap-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+/* Photos inside the headline pop out under the mouse. The slot keeps its size,
+   so the line never reflows. */
+.photo {
+  position: relative;
+}
+
+/* Grows mostly to the left, away from the word it belongs to. */
+.photo > * {
+  transform-origin: 78% 50%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .photo:hover {
+    z-index: 2;
+  }
+
+  .photo:hover > * {
+    scale: 1.65;
+    rotate: -5deg;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .photo {
+    transition: z-index 0s 300ms;
+  }
+
+  .photo:hover {
+    transition-delay: 0s;
+  }
+
+  .photo > * {
+    transition:
+      scale 360ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      rotate 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+/* Decorative emojis: gone by default, so without motion they never show. */
+.goodbye,
+.sparkle {
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* These wait for Reveal to mark them as seen. Without scripts, or with reduced
+   motion, they are simply there. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .marker {
+    clip-path: inset(-0.5em 0 -0.5em 0);
+    transition: clip-path 700ms cubic-bezier(0.65, 0, 0.35, 1) 180ms;
+  }
+
+  .answer[data-seen="false"] .marker {
+    clip-path: inset(-0.5em 100% -0.5em 0);
+  }
+
+  .waveItem {
+    display: inline-block;
+  }
+
+  .wave[data-seen="false"] .waveItem {
+    opacity: 0;
+  }
+
+  .wave[data-seen="true"] .waveItem {
+    animation: wave 640ms calc(var(--i) * 26ms) both;
+  }
+
+  .step {
+    transition:
+      transform 700ms cubic-bezier(0.23, 1, 0.32, 1),
+      opacity 300ms ease;
+  }
+
+  .step[data-seen="false"] {
+    opacity: 0;
+    transform: translateY(72px);
+  }
+
+  .burst[data-seen="true"] .goodbye {
+    transform-origin: 70% 85%;
+    animation: goodbye 2500ms 300ms both;
+  }
+
+  .burst[data-seen="true"] .sparkle {
+    animation: sparkle 1600ms 780ms both;
+  }
+
+  .action[data-seen="true"] .sticker {
+    animation: sticker 6s 1400ms infinite;
+  }
+
+  /* Never moves away from someone about to press it. */
+  .sticker:hover,
+  .sticker:focus-visible {
+    animation: none !important;
+  }
+}
+
+/* Side by side the three steps come up one after another. */
+@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+  .step {
+    transition-delay: calc(var(--i) * 140ms);
+  }
+}
+
+/* Waves three times, then goes up in smoke. */
+@keyframes goodbye {
+  0% {
+    opacity: 0;
+    transform: translateY(0.3em) scale(0.7);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  12% {
+    opacity: 1;
+    transform: rotate(-10deg);
+  }
+  24%,
+  44%,
+  64% {
+    transform: rotate(18deg);
+  }
+  34%,
+  54% {
+    transform: rotate(-10deg);
+  }
+  76% {
+    opacity: 1;
+    filter: blur(0);
+    transform: rotate(0);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(-0.45em) scale(1.35);
+  }
+}
+
+@keyframes sparkle {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) rotate(-30deg);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.15) rotate(8deg);
+  }
+  45% {
+    transform: scale(0.95) rotate(0);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.1) rotate(5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.8) rotate(12deg);
+  }
+}
+
+/* The move takes the first 12% of the loop; the rest is rest. */
+@keyframes sticker {
+  0%,
+  12%,
+  100% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  4% {
+    transform: translateY(-6px) rotate(-3deg) scale(1.04);
+    animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  7.5% {
+    transform: translateY(1px) rotate(0.8deg) scale(0.97);
+  }
+}
+
+@keyframes wave {
+  0% {
+    opacity: 0;
+    transform: translateY(0.75em) rotate(8deg);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-0.2em) rotate(-2deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Zig-zag bottom edge, same cut as the app's receipt. */
+.ticket {
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
+      bottom / 16px 8px repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat;
+}
+
+/* The mask cuts any border, so the outline follows the cut paper instead. */
+.ticketOutline {
+  filter: drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000)
+    drop-shadow(0 2px 0 #000);
+}
+
+.press {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.press:active {
+  transform: scale(0.97);
+}
+
+/* Swaps inside the demos retarget if the visitor taps fast. */
+.swap {
+  transition:
+    opacity 200ms ease,
+    transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.swap[data-on="false"] {
+  opacity: 0;
+  transform: scale(0.97);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swap[data-on="false"] {
+    transform: none;
+  }
+}
